@@ -81,7 +81,7 @@ Every night, `jetstream-website-lighthouse.yaml` checks the built site against j
 run-lighthouse.sh
 ```
 
-The reports go in `.lighthouseci/`, an HTML file for each run. The first run installs Lighthouse CI into `.venv`, from the lockfile jetstream ships, so it needs the network once. It also needs Chrome: install Google's package (`google-chrome-stable`), or set `CHROME_PATH` to another Chrome. On Ubuntu 23.10 and later, Chrome can only use its sandbox where an AppArmor profile allows it, and Ubuntu's (`/etc/apparmor.d/chrome`) covers where Google's package installs it, `/opt/google/chrome/`; an unpacked Chrome elsewhere, such as Chrome for Testing, fails with "No usable sandbox!". GitHub's runners have Google's Chrome.
+The reports go in `.lighthouseci/`, an HTML file for each run. The nightly workflow uploads that folder as the `lighthouse-reports` artifact, even when a budget fails, so a failed run can be read on GitHub. The first run installs Lighthouse CI into `.venv`, from the lockfile jetstream ships, so it needs the network once. It also needs Chrome: install Google's package (`google-chrome-stable`), or set `CHROME_PATH` to another Chrome. On Ubuntu 23.10 and later, Chrome can only use its sandbox where an AppArmor profile allows it, and Ubuntu's (`/etc/apparmor.d/chrome`) covers where Google's package installs it, `/opt/google/chrome/`; an unpacked Chrome elsewhere, such as Chrome for Testing, fails with "No usable sandbox!". GitHub's runners have Google's Chrome.
 
 ## Deploying to GitHub Pages and a custom domain
 
