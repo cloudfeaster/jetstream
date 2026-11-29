@@ -54,3 +54,12 @@ jobs:
       - name: Check the Lighthouse budgets
         # the runner's Chrome is Google's package, which can use its sandbox
         run: uv run --no-sync run-lighthouse.sh
+
+      - name: Upload the Lighthouse reports
+        # runs after a failed budget check too, which is when the reports are needed
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          if-no-files-found: ignore
