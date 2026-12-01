@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/cloudfeaster/jetstream/compare/v1.0.1...v1.0.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* upload the Lighthouse reports as an artifact ([#171](https://github.com/cloudfeaster/jetstream/issues/171)) ([5d68af1](https://github.com/cloudfeaster/jetstream/commit/5d68af16c982978b3bc751222c3a2439c43c7103))
+
 ## [1.0.1](https://github.com/cloudfeaster/jetstream/compare/v1.0.0...v1.0.1) (2026-11-28)
 
 
