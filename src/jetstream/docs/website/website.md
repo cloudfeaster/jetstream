@@ -96,6 +96,21 @@ Website CI deploys the site to [GitHub Pages](https://docs.github.com/en/pages) 
 
 To stop publishing, an owner turns Pages off: in Settings → Pages, sets the source to "Deploy from a branch" with the branch `None`, or runs `gh api -X DELETE repos/<owner>/<repo>/pages`. Unpublishing the site isn't enough: the source stays "GitHub Actions", so the next run on `main` publishes it again. A private repo's site is public, as any Pages site is.
 
+## Analytics
+
+A site that keeps track of its traffic uses [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), the same for every site: it's free, and it sets no cookies and stores nothing in the browser, so it needs no cookie banner. The pack doesn't add it, because the token is the site's own, and whether to use analytics at all is the site's choice. To add it:
+
+1. In Cloudflare's dashboard, under Web Analytics, add the site by its hostname, the domain in the Astro config's `site`, and copy the token from the JavaScript snippet it gives.
+1. Add the script once, in the `<head>` of the layout every page uses, with `is:inline`, so Astro leaves it as it is, and a `gitleaks:allow` comment on the same line:
+
+    ```astro
+    <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "<token>"}'></script><!-- gitleaks:allow -->
+    ```
+
+The token isn't a secret, since every visitor's browser gets it, but gitleaks reads a `"token"` with a value as one, so without the comment the `gitleaks` hook fails. `astro build` escapes the quotes in `dist/`, so `run-check-dist.sh` passes either way.
+
+The browser loads the script from Cloudflare, so it isn't in `package-lock.json` or `dist/`, and the site doesn't distribute it ([licensing.md](../core/licensing.md)); the `npm-licenses` hook doesn't check it. It counts against the [Lighthouse](#lighthouse) budgets, as any third-party script does, so run the Lighthouse workflow on the branch that adds it. Browsers and extensions that block trackers block it too, so it undercounts visits.
+
 ## Local preview
 
 Pages has no previews of pull requests, so look at a change locally. `astro dev` serves the site as you edit it. `astro build`, then `astro preview`, serves what's deployed:
