@@ -130,6 +130,17 @@ Set `trailingSlash: "always"` in the Astro config, as a new site does, and end e
 
 Install Node yourself, at the major version in `.nvmrc`, which is the one CI uses (with [nvm](https://github.com/nvm-sh/nvm), `nvm install`). `cfg4dev.sh` warns when `node` is another version, or isn't installed.
 
+## What the pack doesn't check, and why
+
+The usual advice on checking a website lists more scans than the pack runs. Each was weighed against one test: a check belongs in the pack if it finds something the repo's owner can fix, given that the site is static and served by GitHub Pages. What the pack does check is in [What the pack adds](#what-the-pack-adds): the build and its types, links (the site's own on every pull request, other sites' every night), what `dist/` publishes, the licenses of what ships, and the Lighthouse budgets every night; core's `trivy` hook scans `package-lock.json` for known vulnerabilities.
+
+- **HTTP security headers** (HTTP Observatory, most of ZAP's baseline scan): Pages doesn't let a site set response headers, so these report a missing Content-Security-Policy, framing headers and HSTS that the owner can't add. A site can still set a CSP in a `<meta>` tag, and keep the origins its pages load from to a minimum, but nothing checks either. The one third-party origin a site is expected to load is the [Analytics](#analytics) beacon.
+- **TLS** (SSL Labs, testssl.sh): GitHub runs TLS and issues the certificates for Pages, so these grade GitHub's configuration. What the owner controls, the custom domain, its DNS and HTTPS being enforced, is set up once (see [Deploying to GitHub Pages and a custom domain](#deploying-to-github-pages-and-a-custom-domain)), and nothing checks it after that.
+- **Active scans** (ZAP's full scan, Nuclei): a static site has no forms, logins, API or server code to probe, and probing the live site probes GitHub's servers. They belong in a pack whose sites run code on a server.
+- **axe-core on its own, and an accessibility budget of 100**: Lighthouse's accessibility category runs axe-core's rules. Automated checks find only part of what WCAG asks for, so no score shows that a site meets it, and a budget of 100 wouldn't show more than 0.95 does. The budgets, 0.95 for accessibility, best practices and SEO, are the first site's numbers, one standard for every site (decision 25 in jetstream's #1).
+- **Lighthouse before a change goes live**: it runs every night, not on pull requests, to keep `jetstream lint` fast; [Lighthouse](#lighthouse) says how to run it on a branch.
+- **Reusable workflows in a central repo**: jetstream's workflows are files it owns, written by `jetstream sync` and versioned in its releases, so each check is already in one place for every site.
+
 ## Adding the pack
 
 1. Add `"website"` to `[tool.jetstream] packs`, and `website` to the extras on `cloudfeaster-jetstream` in `[dependency-groups] dev` (`[core,website]`, ...).
