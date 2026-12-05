@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Final, NoReturn
+from typing import Final, NoReturn, NotRequired, TypedDict
 
 import pytest
 import tomlkit
@@ -46,7 +46,22 @@ macosx_11_0_arm64 = { platform = "macos-arm64", sha256 = "old2" }
 """
 
 
-def release(version: str, days_old: int, *, digests: bool = True) -> dict[str, Any]:
+class Asset(TypedDict):
+    """A release asset, as the GitHub API reports it."""
+
+    name: str
+    digest: NotRequired[str | None]
+
+
+class Release(TypedDict):
+    """A GitHub release, as the GitHub API reports it."""
+
+    tag_name: str
+    published_at: str
+    assets: list[Asset]
+
+
+def release(version: str, days_old: int, *, digests: bool = True) -> Release:
     """Return a GitHub release of tool ``version``, published ``days_old`` days before NOW."""
     return {
         "tag_name": f"v{version}",
@@ -80,11 +95,11 @@ def downloads(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 
 @pytest.fixture
-def api(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def api(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     """Return GitHub API responses by path, faked, with a 404 for any other path; each test repo is MIT."""
-    responses: dict[str, Any] = {f"repos/owner/{repo}": {"license": {"spdx_id": "MIT"}} for repo in ("tool", "other")}
+    responses: dict[str, object] = {f"repos/owner/{repo}": {"license": {"spdx_id": "MIT"}} for repo in ("tool", "other")}
 
-    def fake_github_api(path: str) -> dict[str, Any]:
+    def fake_github_api(path: str) -> object:
         if path not in responses:
             msg: str = f"GitHub API {path}: 404 Not Found"
             raise update_binary.UpdateError(msg)
@@ -94,7 +109,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return responses
 
 
-def test_update_to_latest_keeps_comments_and_format(api: dict[str, Any]) -> None:
+def test_update_to_latest_keeps_comments_and_format(api: dict[str, object]) -> None:
     """Updating changes only the version and SHA-256s, keeping comments and layout."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=8)
     pins: tomlkit.TOMLDocument = tomlkit.parse(PINS)
@@ -103,14 +118,14 @@ def test_update_to_latest_keeps_comments_and_format(api: dict[str, Any]) -> None
     assert tomlkit.dumps(pins) == (PINS.replace('version = "1.0.0"', 'version = "1.1.0"').replace("old1", "new1").replace("old2", "new2"))
 
 
-def test_update_to_latest_respects_the_cooldown(api: dict[str, Any]) -> None:
+def test_update_to_latest_respects_the_cooldown(api: dict[str, object]) -> None:
     """A latest release under 7 days old isn't taken."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=3)
     with pytest.raises(update_binary.UpdateError, match="under 7 days ago"):
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_to_a_named_version_skips_the_cooldown(api: dict[str, Any]) -> None:
+def test_update_to_a_named_version_skips_the_cooldown(api: dict[str, object]) -> None:
     """A version named on the command line is pinned however new it is."""
     api["repos/owner/tool/releases/tags/v1.1.0"] = release("1.1.0", days_old=0)
     pins: tomlkit.TOMLDocument = tomlkit.parse(PINS)
@@ -118,23 +133,23 @@ def test_update_to_a_named_version_skips_the_cooldown(api: dict[str, Any]) -> No
     assert pins["tool"]["platforms"]["linux_x86_64"]["sha256"] == "new1"
 
 
-def test_update_fails_on_a_missing_asset(api: dict[str, Any]) -> None:
+def test_update_fails_on_a_missing_asset(api: dict[str, object]) -> None:
     """A release without a pinned platform's asset is an error."""
-    rel: dict[str, Any] = release("1.1.0", days_old=8)
+    rel: Release = release("1.1.0", days_old=8)
     rel["assets"] = rel["assets"][1:]
     api["repos/owner/tool/releases/latest"] = rel
     with pytest.raises(update_binary.UpdateError, match=r"has no asset tool-1.1.0-linux-amd64.tar.gz"):
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_fails_without_a_digest(api: dict[str, Any]) -> None:
+def test_update_fails_without_a_digest(api: dict[str, object]) -> None:
     """A release whose assets have no GitHub SHA-256 digest is an error."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=8, digests=False)
     with pytest.raises(update_binary.UpdateError, match="no SHA-256 digest"):
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_fails_when_the_projects_checksum_differs(api: dict[str, Any], downloads: dict[str, str]) -> None:
+def test_update_fails_when_the_projects_checksum_differs(api: dict[str, object], downloads: dict[str, str]) -> None:
     """GitHub's digest must match the project's own checksums file."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=8)
     downloads["owner/tool/releases/download/v1.1.0/SHA256SUMS"] = sha256sums("1.1.0", macos="other")
@@ -142,7 +157,7 @@ def test_update_fails_when_the_projects_checksum_differs(api: dict[str, Any], do
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_fails_when_the_checksums_file_has_no_entry(api: dict[str, Any], downloads: dict[str, str]) -> None:
+def test_update_fails_when_the_checksums_file_has_no_entry(api: dict[str, object], downloads: dict[str, str]) -> None:
     """A checksums file must list every pinned asset."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=8)
     downloads["owner/tool/releases/download/v1.1.0/SHA256SUMS"] = "new1  tool-1.1.0-linux-amd64.tar.gz\n"
@@ -150,18 +165,18 @@ def test_update_fails_when_the_checksums_file_has_no_entry(api: dict[str, Any], 
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_fails_without_a_checksums_file(api: dict[str, Any]) -> None:
+def test_update_fails_without_a_checksums_file(api: dict[str, object]) -> None:
     """A release without the pinned checksums file is an error."""
-    rel: dict[str, Any] = release("1.1.0", days_old=8)
+    rel: Release = release("1.1.0", days_old=8)
     rel["assets"] = rel["assets"][:2]
     api["repos/owner/tool/releases/latest"] = rel
     with pytest.raises(update_binary.UpdateError, match="has no checksums file SHA256SUMS"):
         update_binary.update(tomlkit.parse(PINS), "tool", None, NOW)
 
 
-def test_update_with_a_checksums_file_per_asset(api: dict[str, Any], downloads: dict[str, str]) -> None:
+def test_update_with_a_checksums_file_per_asset(api: dict[str, object], downloads: dict[str, str]) -> None:
     """A checksums template naming ``{asset}`` reads one checksums file per asset."""
-    rel: dict[str, Any] = release("1.1.0", days_old=8)
+    rel: Release = release("1.1.0", days_old=8)
     rel["assets"] = rel["assets"][:2]
     for asset, sha256 in [("tool-1.1.0-linux-amd64.tar.gz", "new1"), ("tool-1.1.0-macos-arm64.tar.gz", "new2")]:
         rel["assets"].append({"name": f"{asset}.sha256"})
@@ -207,7 +222,7 @@ def test_parse_checksums() -> None:
 
 
 @pytest.mark.usefixtures("api")
-def test_update_fails_when_the_license_changes(api: dict[str, Any]) -> None:
+def test_update_fails_when_the_license_changes(api: dict[str, object]) -> None:
     """A bump compares the license too, since the nightly --check can't for a tool whose org has an IP allow list."""
     api["repos/owner/tool/releases/latest"] = release("1.1.0", days_old=8)
     api["repos/owner/tool"] = {"license": {"spdx_id": "BUSL-1.1"}}
@@ -231,7 +246,7 @@ def test_update_fails_on_unknown_tool() -> None:
         ("1.1.0", 8, True),
     ],
 )
-def test_check(api: dict[str, Any], latest: str, days_old: int, *, stale: bool) -> None:
+def test_check(api: dict[str, object], latest: str, days_old: int, *, stale: bool) -> None:
     """A pin is stale only when a newer release is past the cooldown."""
     api["repos/owner/tool/releases/latest"] = release(latest, days_old)
     assert bool(update_binary.check(tomlkit.parse(PINS), NOW)) == stale
@@ -246,7 +261,7 @@ def test_check(api: dict[str, Any], latest: str, days_old: int, *, stale: bool) 
     ],
 )
 def test_check_verbose_reports_each_tool(
-    api: dict[str, Any],
+    api: dict[str, object],
     capsys: pytest.CaptureFixture[str],
     latest: str,
     days_old: int,
@@ -258,14 +273,14 @@ def test_check_verbose_reports_each_tool(
     assert capsys.readouterr().out == report + "\n"
 
 
-def test_check_is_quiet_by_default(api: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_is_quiet_by_default(api: dict[str, object], capsys: pytest.CaptureFixture[str]) -> None:
     """Without verbose, check prints nothing."""
     api["repos/owner/tool/releases/latest"] = release("1.0.0", 30)
     update_binary.check(tomlkit.parse(PINS), NOW)
     assert capsys.readouterr().out == ""
 
 
-def test_check_reports_every_tool_even_when_one_fails(api: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_reports_every_tool_even_when_one_fails(api: dict[str, object], capsys: pytest.CaptureFixture[str]) -> None:
     """A tool that can't be checked is reported, and the other tools are still checked."""
     pins: str = PINS + PINS.replace("[tool", "[other").replace("owner/tool", "owner/other").split("\n", 2)[2]
     api["repos/owner/other/releases/latest"] = release("1.0.0", 30)  # owner/tool isn't there: a 404
@@ -284,7 +299,7 @@ def test_check_reports_every_tool_even_when_one_fails(api: dict[str, Any], capsy
         ("MIT", "NOASSERTION", "tool: GitHub reports the license MIT, not NOASSERTION; review it, and update its license in binaries.toml"),
     ],
 )
-def test_check_fails_when_the_license_changes(api: dict[str, Any], reported: str | None, github_license: str | None, problem: str | None) -> None:
+def test_check_fails_when_the_license_changes(api: dict[str, object], reported: str | None, github_license: str | None, problem: str | None) -> None:
     """--check fails when GitHub's license for a tool's repo isn't the one recorded, or its github-license where GitHub can't tell."""
     api["repos/owner/tool/releases/latest"] = release("1.0.0", 30)
     api["repos/owner/tool"] = {"license": {"spdx_id": reported} if reported else None}

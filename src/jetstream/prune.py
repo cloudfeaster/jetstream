@@ -21,9 +21,12 @@ import re
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any, Final
+from typing import Final, NotRequired, TypedDict
 
 import tomlkit
+import tomlkit.items
+
+from jetstream import sync
 
 # A constraint the patch-vuln skill writes: a floor, `"foo>=1.2.3"`.
 FLOOR: Final[re.Pattern[str]] = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*>=\s*([^\s,;]+)\s*$")
@@ -41,14 +44,22 @@ def normalize(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def uv_table(document: dict[str, Any]) -> dict[str, Any]:
-    """Return ``[tool.uv]``, or an empty table."""
-    return document.get("tool", {}).get("uv", {})
+class LockedPackage(TypedDict):
+    """The part of a package in uv.lock that's used here."""
+
+    name: str
+    version: NotRequired[str]  # left out for the project itself, when it isn't a package
+
+
+def uv_table(pyproject: Path) -> sync.TOMLTable:
+    """Return ``pyproject``'s ``[tool.uv]``, or an empty table."""
+    return sync.subtable(tomllib.loads(pyproject.read_text()), "tool", "uv")
 
 
 def constraints(pyproject: Path) -> list[str]:
     """Return ``[tool.uv] constraint-dependencies``, in order."""
-    return [str(spec) for spec in uv_table(tomllib.loads(pyproject.read_text())).get("constraint-dependencies", [])]
+    specs: sync.TOMLValue = uv_table(pyproject).get("constraint-dependencies", [])
+    return [str(spec) for spec in specs] if isinstance(specs, list) else []
 
 
 def invert(spec: str) -> str:
@@ -63,8 +74,10 @@ def invert(spec: str) -> str:
 def invert_constraint(pyproject: Path, index: int) -> str:
     """Replace constraint ``index`` in ``pyproject`` with its inverse, keeping comments, and return the inverse."""
     document: tomlkit.TOMLDocument = tomlkit.parse(pyproject.read_text())
-    tool: Any = document["tool"]
-    specs: Any = tool["uv"]["constraint-dependencies"]
+    specs: object = sync.table_at(document, ("tool", "uv"))["constraint-dependencies"]
+    if not isinstance(specs, tomlkit.items.Array):
+        msg: str = f"{pyproject}: [tool.uv] constraint-dependencies isn't a list"
+        raise PruneError(msg)
     inverse: str = invert(str(specs[index]))
     specs[index] = inverse
     pyproject.write_text(tomlkit.dumps(document))
@@ -73,22 +86,20 @@ def invert_constraint(pyproject: Path, index: int) -> str:
 
 def exclude_newer_packages(pyproject: Path) -> list[str]:
     """Return the packages in ``[tool.uv] exclude-newer-package``."""
-    return list(uv_table(tomllib.loads(pyproject.read_text())).get("exclude-newer-package", {}))
+    return list(sync.subtable(uv_table(pyproject), "exclude-newer-package"))
 
 
 def remove_exclude_newer_package(pyproject: Path, package: str) -> None:
     """Remove ``package``'s override from ``pyproject``, keeping everything else as it was."""
     document: tomlkit.TOMLDocument = tomlkit.parse(pyproject.read_text())
-    tool: Any = document["tool"]
-    overrides: Any = tool["uv"]["exclude-newer-package"]
-    del overrides[package]
+    del sync.table_at(document, ("tool", "uv", "exclude-newer-package"))[package]
     pyproject.write_text(tomlkit.dumps(document))
 
 
 def locked_versions(uv_lock: Path, package: str) -> list[str]:
     """Return every version of ``package`` in ``uv_lock``, sorted (a lock can hold more than one, for different markers)."""
-    packages: list[dict[str, Any]] = tomllib.loads(uv_lock.read_text()).get("package", [])
-    return sorted(str(entry["version"]) for entry in packages if normalize(entry["name"]) == normalize(package) and "version" in entry)
+    packages: list[LockedPackage] = tomllib.loads(uv_lock.read_text()).get("package", [])
+    return sorted(entry["version"] for entry in packages if normalize(entry["name"]) == normalize(package) and "version" in entry)
 
 
 def run(argv: list[str]) -> list[str]:

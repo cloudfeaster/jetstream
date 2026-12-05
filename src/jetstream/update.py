@@ -17,9 +17,11 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Final
+from typing import Final, NotRequired, TypedDict
 
 import tomlkit
+
+from jetstream import sync
 
 # The distribution whose pin the script bumps, in [tool.uv.sources].
 DISTRIBUTION: Final[str] = "cloudfeaster-jetstream"
@@ -41,14 +43,32 @@ class UpdateError(Exception):
     """A problem with the pin or the changes, reported in one line."""
 
 
-def source(document: tomlkit.TOMLDocument) -> Any:  # noqa: ANN401 (a tomlkit table, or None)
-    """Return the ``[tool.uv.sources]`` entry for jetstream, or None."""
-    return document.get("tool", {}).get("uv", {}).get("sources", {}).get(DISTRIBUTION)
+class TreeEntry(TypedDict):
+    """A file in a ``POST git/trees`` request: its content, or a null sha to delete it."""
+
+    path: str
+    mode: str
+    type: str
+    sha: NotRequired[None]
+    content: NotRequired[str]
+
+
+class TreeRequest(TypedDict):
+    """A ``POST git/trees`` request."""
+
+    base_tree: str
+    tree: list[TreeEntry]
+
+
+def source(document: tomlkit.TOMLDocument) -> sync.TOMLContainer | None:
+    """Return the ``[tool.uv.sources]`` entry for jetstream, as a tomlkit table, or None."""
+    entry: object | None = sync.node_at(document, ("tool", "uv", "sources", DISTRIBUTION))
+    return entry if sync.is_container(entry) else None
 
 
 def pin(pyproject: str) -> tuple[str, str] | None:
     """Return the git URL and tag jetstream is pinned to, or None if it isn't pinned to a release tag."""
-    entry: Any = source(tomlkit.parse(pyproject))
+    entry: sync.TOMLContainer | None = source(tomlkit.parse(pyproject))
     if entry is None or "git" not in entry or not RELEASE_TAG.match(str(entry.get("tag", ""))):
         return None
     return str(entry["git"]), str(entry["tag"])
@@ -70,7 +90,7 @@ def newer(current: str, ls_remote: str) -> str | None:
 def set_pin(pyproject: str, tag: str) -> str:
     """Return ``pyproject`` with jetstream's pin set to ``tag``, keeping its comments and formatting."""
     document: tomlkit.TOMLDocument = tomlkit.parse(pyproject)
-    entry: Any = source(document)
+    entry: sync.TOMLContainer | None = source(document)
     if entry is None:
         msg: str = f"pyproject.toml has no [tool.uv.sources] {DISTRIBUTION}"
         raise UpdateError(msg)
@@ -78,9 +98,9 @@ def set_pin(pyproject: str, tag: str) -> str:
     return tomlkit.dumps(document)
 
 
-def tree(root: Path, status: bytes, base_tree: str) -> dict[str, Any]:
+def tree(root: Path, status: bytes, base_tree: str) -> TreeRequest:
     """Return a ``POST git/trees`` request that makes ``base_tree`` match the changes ``git status --porcelain -z`` listed."""
-    entries: list[dict[str, Any]] = []
+    entries: list[TreeEntry] = []
     for record in status.decode().split("\0"):
         if not record:
             continue

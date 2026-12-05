@@ -13,9 +13,12 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import pytest
+
+if TYPE_CHECKING:
+    from jetstream import npm_licenses
 
 ROOT: Final[Path] = Path(__file__).parent.parent
 VENV_BIN: Final[Path] = Path(sys.prefix) / "bin"
@@ -1146,7 +1149,7 @@ def test_lighthouse_budgets_are_for_the_median_run(lhci: Path, tmp_path: Path, c
 
 def test_npm_licenses_passes_allowed_product_dependencies(repo: Path, run: Run) -> None:
     """A lockfile whose product dependencies have allowed licenses passes, whatever its dev dependencies' licenses."""
-    lockfile: dict[str, Any] = {
+    lockfile: npm_licenses.Lockfile = {
         "lockfileVersion": 3,
         "packages": {
             "": {"dependencies": {"a": "1.0.0"}, "devDependencies": {"b": "1.0.0"}},
@@ -1161,7 +1164,7 @@ def test_npm_licenses_passes_allowed_product_dependencies(repo: Path, run: Run) 
 
 def test_npm_licenses_fails_naming_the_package(repo: Path, run: Run) -> None:
     """A product dependency with a license licensing.md doesn't allow fails, naming the package and its license."""
-    lockfile: dict[str, Any] = {"lockfileVersion": 3, "packages": {"": {"dependencies": {"a": "1.0.0"}}, "node_modules/a": {"version": "1.0.0", "license": "GPL-3.0-only"}}}
+    lockfile: npm_licenses.Lockfile = {"lockfileVersion": 3, "packages": {"": {"dependencies": {"a": "1.0.0"}}, "node_modules/a": {"version": "1.0.0", "license": "GPL-3.0-only"}}}
     add(repo, {"package-lock.json": json.dumps(lockfile)})
     result: subprocess.CompletedProcess[str] = run(repo, "run-npm-licenses.sh")
     assert result.returncode == 1
