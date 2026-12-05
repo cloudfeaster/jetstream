@@ -21,6 +21,7 @@ dependencies = [
 # One extra per pack. Each pack's Python tools are exact-pinned here;
 # binary and Node tools are bundled into the wheel by hatch_build.py.
 core = [
+    "filelock==4.3.0",  # not used directly: pins pre-commit's and pip-audit's, past its advisories
     "pre-commit==4.7.0",
     "pytest==9.2.0",  # the unit-tests hook
     "shellcheck-py==0.11.0.1",
