@@ -103,6 +103,13 @@ def test_read_packs_puts_packs_in_order(repo: Path) -> None:
     assert sync.read_packs(repo) == ("core", "python", "website")
 
 
+def test_read_packs_rejects_website_with_redirect(repo: Path) -> None:
+    """A repo can't have both the website and redirect packs: both deploy it to GitHub Pages."""
+    (repo / "pyproject.toml").write_text(PYPROJECT.replace('["core"]', '["core", "website", "redirect"]'))
+    with pytest.raises(sync.SyncError, match="the website and redirect packs can't be used together"):
+        sync.read_packs(repo)
+
+
 def test_only_jetstream_gets_its_own_pack(repo: Path) -> None:
     """The jetstream repo itself gets its own pack too, after the others, with Dependabot updates for its Node tools; no other repo does."""
     assert sync.SELF_PACK not in sync.read_packs(repo)
@@ -262,11 +269,29 @@ def test_website_pack_adds_node_astro_check_and_npm_updates() -> None:
     assert ci["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
 
 
+# --- what the redirect pack adds
+
+
+def test_redirect_pack_adds_its_deploy_and_doc() -> None:
+    """The redirect pack adds its doc and a workflow that builds the pages and deploys them to Pages, once the repo's Pages source is GitHub Actions, and nothing else."""
+    want: sync.Expected = sync.expected(("core", "redirect"))
+    core: sync.Expected = sync.expected(("core",))
+    assert set(want.files) - set(core.files) == {".github/workflows/jetstream-redirect-deploy.yaml", ".jetstream/docs/redirect/redirect.md"}
+    assert want.gitignore_block == core.gitignore_block
+    assert want.pyproject_keys == core.pyproject_keys
+    deploy: dict[str, Any] = yaml.safe_load(want.files[".github/workflows/jetstream-redirect-deploy.yaml"].content)
+    build: list[dict[str, Any]] = deploy["jobs"]["build"]["steps"]
+    assert any(step.get("run", "").startswith("uv run --no-sync jetstream build-redirect ") for step in build)
+    assert deploy["jobs"]["deploy"]["if"] == "needs.build.outputs.deploy == 'true'"  # only once the repo's Pages source is GitHub Actions
+    assert deploy["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
+
+
 @pytest.mark.parametrize(
     ("pack", "marker", "steps"),
     [
         ("python", ".jetstream/pip-audit-ignore", ["Build the sdist and wheel (python pack)"]),
         ("website", ".nvmrc", ["Build the site (website pack)", "Check the site's links (website pack)", "Check what the site publishes (website pack)"]),
+        ("redirect", ".github/workflows/jetstream-redirect-deploy.yaml", ["Build the redirect pages (redirect pack)"]),
     ],
 )
 def test_jetstream_lint_builds_each_pack(pack: str, marker: str, steps: list[str]) -> None:

@@ -39,6 +39,7 @@ python = [
     "ty==0.0.111",
 ]
 website = []
+redirect = []
 
 [project.scripts]
 jetstream = "jetstream.cli:main"
@@ -81,7 +82,7 @@ packs = ["core", "python"]
 [tool.deptry]
 known_first_party = ["jetstream"]  # under src/, where deptry doesn't look
 # The extras are the tools each pack installs, not code jetstream imports.
-optional_dependencies_dev_groups = ["core", "python", "website"]
+optional_dependencies_dev_groups = ["core", "python", "website", "redirect"]
 
 [tool.deptry.per_rule_ignores]
 DEP004 = ["hatchling"]  # hatch_build.py is the build hook, and hatchling the build backend

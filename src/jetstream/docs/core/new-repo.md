@@ -41,7 +41,7 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
     uvx --from "git+https://github.com/cloudfeaster/jetstream@<vX.Y.Z>" jetstream new-repo --description "<what the repo is>"
     ```
 
-    Add `--pack python` for a repo whose own code is Python, and `--pack website` for an [Astro](https://astro.build/) site. `new-repo` pins the release it ran from and writes the files the repo owns from then on: `pyproject.toml`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` and `.trivyignore`. With the python pack, it also writes `.pip-audit-ignore`, an empty package, and `pyproject.toml`'s `[build-system]` (hatchling), `[project.urls]` and wheel target. With the website pack, it also writes a one-page site: `package.json`, `astro.config.mjs`, `tsconfig.json` and `src/pages/index.astro`. Then it runs `jetstream sync`, which writes the files jetstream owns ([dev-environment.md](dev-environment.md)).
+    Add `--pack python` for a repo whose own code is Python, and `--pack website` for an [Astro](https://astro.build/) site. For a repo that sends another domain to a website ([redirect.md](https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/redirect/redirect.md)), add `--pack redirect --target https://<the website's domain>`. `new-repo` pins the release it ran from and writes the files the repo owns from then on: `pyproject.toml`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` and `.trivyignore`. With the python pack, it also writes `.pip-audit-ignore`, an empty package, and `pyproject.toml`'s `[build-system]` (hatchling), `[project.urls]` and wheel target. With the website pack, it also writes a one-page site: `package.json`, `astro.config.mjs`, `tsconfig.json` and `src/pages/index.astro`. With the redirect pack, it writes the target into `pyproject.toml`'s `[tool.jetstream.redirect]`. Then it runs `jetstream sync`, which writes the files jetstream owns ([dev-environment.md](dev-environment.md)).
 
 1. **Set up and check:**
 
@@ -63,3 +63,4 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
     ```
 
 1. **Test the alert sync and the updates** once it merges, by running each workflow by hand on `main`, as their "Adding a repo" sections say.
+1. **For a redirect repo, put it live**, as [redirect.md](https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/redirect/redirect.md) says.

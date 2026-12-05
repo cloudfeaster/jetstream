@@ -34,7 +34,9 @@ if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
 
 # Every pack, in the order their parts are combined. core is required.
-PACKS: Final[tuple[str, ...]] = ("core", "python", "website")
+PACKS: Final[tuple[str, ...]] = ("core", "python", "website", "redirect")
+# Packs a repo can't have together: website and redirect both deploy it to Pages.
+EXCLUSIVE: Final[tuple[str, str]] = ("website", "redirect")
 # The pack a repo with actions of its own gets (read_packs), after the others.
 ACTIONS_PACK: Final[str] = "actions"
 # The pack only jetstream itself gets (read_packs), after the others.
@@ -160,6 +162,7 @@ def read_packs(root: Path) -> tuple[str, ...]:
     if "core" not in packs:
         msg: str = '[tool.jetstream] packs must include "core"'
         raise SyncError(msg)
+    check_exclusive(packs)
     # A repo can't name either of these packs. jetstream itself gets its own:
     # what only jetstream needs, such as Dependabot updates for its Node tools
     # and for the actions in the workflows it ships. Any other repo gets
@@ -170,6 +173,13 @@ def read_packs(root: Path) -> tuple[str, ...]:
     elif has_own_actions(root):
         added = (ACTIONS_PACK,)
     return tuple(pack for pack in PACKS if pack in packs) + added
+
+
+def check_exclusive(packs: list[str] | tuple[str, ...]) -> None:
+    """Raise SyncError if ``packs`` has both of the EXCLUSIVE packs."""
+    if set(EXCLUSIVE) <= set(packs):
+        msg: str = f"the {EXCLUSIVE[0]} and {EXCLUSIVE[1]} packs can't be used together: both deploy the repo to GitHub Pages"
+        raise SyncError(msg)
 
 
 def walk(directory: Traversable, prefix: str = "") -> dict[str, Traversable]:

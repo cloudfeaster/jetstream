@@ -29,6 +29,7 @@ A repo selects packs in `[tool.jetstream] packs`. Each pack's name links to its 
 | [`core`](src/jetstream/docs/core/) | every repo: YAML, JSON, Markdown, shell, GitHub Actions, secrets, CI |
 | [`python`](src/jetstream/docs/python/python.md) | Python packages: ruff, ty, bandit, pip-audit, a product license check and more |
 | [`website`](src/jetstream/docs/website/website.md) | Astro sites on GitHub Pages |
+| [`redirect`](src/jetstream/docs/redirect/redirect.md) | a GitHub Pages site that sends another domain to a website's |
 
 ## Supported platforms
 

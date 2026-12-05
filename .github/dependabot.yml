@@ -31,6 +31,7 @@ updates:
       - "/src/jetstream/files/core/.github/workflows"
       - "/src/jetstream/files/python/.github/workflows"
       - "/src/jetstream/files/website/.github/workflows"
+      - "/src/jetstream/files/redirect/.github/workflows"
       - "/src/jetstream/parts/core"
     schedule:
       interval: "daily"
