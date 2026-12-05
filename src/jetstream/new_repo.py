@@ -4,7 +4,8 @@ It writes the files a repo owns from then on, from each pack's ``starters/<pack>
 
 - each file there is a ``string.Template``, filled in with the repo's ``$name``,
   ``$description``, ``$package`` (its Python import name), ``$tag`` (the jetstream
-  release that's running), ``$extras`` and ``$packs``; its path is a template
+  release that's running), ``$extras``, ``$packs`` and ``$target`` (a redirect
+  site's, from ``--target``); its path is a template
   too, and a ``.tmpl`` suffix is dropped (so jetstream's own linters skip it);
 - each pack's ``pyproject.toml`` is added after the earlier packs' (a pack
   can't set a key an earlier one set), and a repo whose starters define no
@@ -29,7 +30,7 @@ from typing import TYPE_CHECKING, Final
 
 import tomlkit
 
-from jetstream import sync
+from jetstream import redirect, sync
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
@@ -109,9 +110,10 @@ def pyproject(texts: list[str], values: dict[str, str]) -> str:
     return tomlkit.dumps(document)
 
 
-def starter_files(name: str, description: str, packs: tuple[str, ...]) -> dict[str, str]:
+def starter_files(name: str, description: str, packs: tuple[str, ...], target: str = "") -> dict[str, str]:
     """Return the files new-repo writes, by path, before ``sync``."""
     values: dict[str, str] = {
+        "target": target,
         "name": name,
         "description": description,
         "package": package_name(name),
@@ -138,8 +140,25 @@ def uses_package(packs: tuple[str, ...]) -> bool:
     return any("$package" in path or any("$package" in text for text in texts) for path, texts in starters(packs).items())
 
 
-def check_inputs(name: str, description: str, packs: tuple[str, ...]) -> None:
-    """Raise NewRepoError, in one line, if new-repo can't start a repo from these inputs."""
+def check_target(packs: tuple[str, ...], target: str | None) -> None:
+    """Raise NewRepoError, in one line, unless the redirect pack has a target that's redirect.TARGET_FORM, and no other has one."""
+    if "redirect" not in packs:
+        if target is not None:
+            msg: str = "only the redirect pack has a target"
+            raise NewRepoError(msg)
+        return
+    if target is None:
+        msg: str = "the redirect pack needs a target: where its pages send visitors"
+        raise NewRepoError(msg)
+    if not redirect.is_target(target):
+        msg: str = f"the target {target!r} isn't {redirect.TARGET_FORM}"
+        raise NewRepoError(msg)
+
+
+def check_inputs(name: str, description: str, packs: tuple[str, ...], target: str | None = None) -> None:
+    """Raise NewRepoError, in one line, if new-repo can't start a repo from these inputs (SyncError if the packs can't go together)."""
+    sync.check_exclusive(packs)
+    check_target(packs, target)
     if not NAME.match(name):
         msg: str = f"{name!r} isn't a valid project name: use letters, digits, '-', '_' and '.'"
         raise NewRepoError(msg)
@@ -155,13 +174,13 @@ def check_inputs(name: str, description: str, packs: tuple[str, ...]) -> None:
         raise NewRepoError(msg)
 
 
-def new_repo(root: Path, description: str, packs: tuple[str, ...], name: str | None = None) -> list[str]:
+def new_repo(root: Path, description: str, packs: tuple[str, ...], name: str | None = None, target: str | None = None) -> list[str]:
     """Write a new repo's first files into ``root``, then ``sync``; return every file written."""
     name = name or root.name
     packs = tuple(pack for pack in sync.PACKS if pack in {"core", *packs})
-    check_inputs(name, description, packs)
+    check_inputs(name, description, packs, target)
 
-    files: dict[str, str] = starter_files(name, description, packs)
+    files: dict[str, str] = starter_files(name, description, packs, target or "")
     existing: list[str] = sorted(path for path in files if (root / path).exists())
     if existing:
         msg: str = f"new-repo starts an empty repo, but it already has {', '.join(existing)}"

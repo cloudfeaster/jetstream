@@ -1,16 +1,14 @@
-"""The ``jetstream`` command: ``sync``, ``check`` and ``new-repo``."""
+"""The ``jetstream`` command: ``sync``, ``check``, ``new-repo`` and ``build-redirect``."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 from importlib.metadata import version
-from typing import TYPE_CHECKING, Final
+from pathlib import Path
+from typing import Final
 
-from jetstream import new_repo, sync
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from jetstream import new_repo, redirect, sync
 
 EXIT_OK: Final[int] = 0
 EXIT_DIFFERENT: Final[int] = 1  # check found differences
@@ -20,6 +18,7 @@ COMMANDS: Final[dict[str, str]] = {
     "sync": "write jetstream's owned files, pyproject.toml keys and .gitignore block",
     "check": "fail if anything differs from what sync would write",
     "new-repo": "create a new repo's first pyproject.toml, then sync",
+    "build-redirect": "write a redirect site's pages (redirect pack) into a folder",
 }
 
 
@@ -34,6 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--description", required=True, help="what the repo is, for pyproject.toml and README.md")
             subparser.add_argument("--name", help="the project's name (default: the repo folder's name)")
             subparser.add_argument("--pack", action="append", default=[], choices=[pack for pack in sync.PACKS if pack != "core"], help="a pack besides core; repeat for more")
+            subparser.add_argument("--target", help="with --pack redirect: where the site sends visitors, such as https://example.com")
+        if name == "build-redirect":
+            subparser.add_argument("out", type=Path, help="the folder to write index.html and 404.html into")
     return parser
 
 
@@ -69,12 +71,26 @@ Before that pull request merges, an org owner, unless it's done (.jetstream/docs
   - sets up its jetstream updates (.jetstream/docs/core/jetstream-update.md, "Adding a repo")
 """
 
+# And for a redirect site, once that pull request merges.
+REDIRECT_STEPS: Final[str] = """
+Then, to put the redirect site live: .jetstream/docs/redirect/redirect.md, "Putting it live"
+"""
+
 
 def run_new_repo(root: Path, args: argparse.Namespace) -> int:
     """Write a new repo's first files, then sync, and say what's left to do."""
-    for path in new_repo.new_repo(root, args.description, ("core", *args.pack), args.name):
+    for path in new_repo.new_repo(root, args.description, ("core", *args.pack), args.name, args.target):
         sys.stdout.write(f"jetstream new-repo: wrote {path}\n")
     sys.stdout.write(NEXT_STEPS)
+    if "redirect" in args.pack:
+        sys.stdout.write(REDIRECT_STEPS)
+    return EXIT_OK
+
+
+def run_build_redirect(root: Path, out: Path) -> int:
+    """Write the redirect site's pages into ``out``, naming each one."""
+    for path in redirect.build(root, out):
+        sys.stdout.write(f"jetstream build-redirect: wrote {path}\n")
     return EXIT_OK
 
 
@@ -85,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         root: Path = sync.repo_root()
         if args.command == "new-repo":
             return run_new_repo(root, args)
+        if args.command == "build-redirect":
+            return run_build_redirect(root, args.out)
         return run_sync(root) if args.command == "sync" else run_check(root)
     except (sync.SyncError, new_repo.NewRepoError) as e:
         sys.stderr.write(f"*** jetstream: {e}\n")

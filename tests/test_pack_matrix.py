@@ -29,7 +29,9 @@ ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 URL: Final[str] = "https://github.com/cloudfeaster/jetstream"
 TAG: Final[str] = f"v{version('cloudfeaster-jetstream')}"
 OTHER_PACKS: Final[list[str]] = [pack for pack in sync.PACKS if pack != "core" and (new_repo.STARTERS / pack).is_dir()]
-MATRIX: Final[list[tuple[str, ...]]] = [packs for size in range(len(OTHER_PACKS) + 1) for packs in itertools.combinations(OTHER_PACKS, size)]
+# Every combination a repo can have: website and redirect both deploy it to Pages.
+MATRIX: Final[list[tuple[str, ...]]] = [packs for size in range(len(OTHER_PACKS) + 1) for packs in itertools.combinations(OTHER_PACKS, size) if not {"website", "redirect"} <= set(packs)]
+TARGET: Final[str] = "https://example.com"
 
 
 class Release(NamedTuple):
@@ -110,7 +112,8 @@ def test_a_new_repo_passes_its_checks(release: Release, tmp_path: Path, packs: t
     run(repo, release.env, "git", "init", "--quiet", "--initial-branch", "main")
     run(repo, release.env, "git", "commit", "--quiet", "--allow-empty", "--message", "chore: start the repo")
     run(repo, release.env, "git", "switch", "--quiet", "--create", "feat/start-on-jetstream")
-    run(repo, release.env, "uvx", "--from", f"git+{URL}@{TAG}", "jetstream", "new-repo", "--description", "A new repo", *(f"--pack={pack}" for pack in packs))
+    target: list[str] = [f"--target={TARGET}"] if "redirect" in packs else []
+    run(repo, release.env, "uvx", "--from", f"git+{URL}@{TAG}", "jetstream", "new-repo", "--description", "A new repo", *(f"--pack={pack}" for pack in packs), *target)
     run(repo, release.env, "uv", "sync")
     locked: list[dict[str, Any]] = tomllib.loads((repo / "uv.lock").read_text())["package"]
     assert next(package["source"] for package in locked if package["name"] == new_repo.DISTRIBUTION) == {"git": f"{URL}?tag={TAG}#{release.commit}"}  # this working tree
@@ -130,6 +133,9 @@ def test_a_new_repo_passes_its_checks(release: Release, tmp_path: Path, packs: t
         assert wrong.returncode == 1
         assert "wrong.astro" in wrong.stdout  # jetstream's TypeScript checks the site's pages
         page.unlink()
+    if "redirect" in packs:  # as jetstream lint does
+        run(repo, release.env, "uv", "run", "--no-sync", "jetstream", "build-redirect", str(tmp_path / "redirect"))
+        assert f'location.replace("{TARGET}" + ' in (tmp_path / "redirect" / "404.html").read_text()
     if "python" in packs:  # as jetstream lint does
         run(repo, release.env, "uv", "build", "--out-dir", str(tmp_path / "uv-build"))
     if LIGHTHOUSE and packs == ("website",):  # once, as it's slow and the site is the same

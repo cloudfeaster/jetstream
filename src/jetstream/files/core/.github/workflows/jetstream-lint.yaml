@@ -90,6 +90,11 @@ jobs:
         if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: uv run --no-sync run-check-dist.sh
 
+      # Into a temporary folder, as the redirect deploy builds them.
+      - name: Build the redirect pages (redirect pack)
+        if: ${{ !cancelled() && hashFiles('.github/workflows/jetstream-redirect-deploy.yaml') != '' }}
+        run: uv run --no-sync jetstream build-redirect "${RUNNER_TEMP}/redirect"
+
       # Nothing is kept: in jetstream itself the wheel holds the tools'
       # binaries, and a jetstream wheel is never kept anywhere but the
       # machine that built it (see above), and publishing any wheel needs a

@@ -13,7 +13,8 @@ Ask for everything in one go, and confirm the answers before creating anything, 
 
 - **the org and the repo's name**;
 - **a one-line description**;
-- **what kind of repo it is**: core only (no Python code of its own and no site), python (its own code is Python), or website (an Astro site, which needs Node installed), or both python and website;
+- **what kind of repo it is**: core only (no Python code of its own and no site), python (its own code is Python), or website (an Astro site, which needs Node installed), or both python and website, or redirect (a site that sends another domain to a website: `.jetstream/docs/redirect/redirect.md`);
+- **for a redirect repo**, the domain it redirects (`example.ca`) and the target (`https://example.com`). Suggest naming the repo after the website's and the domain's last label, such as `example-website-redirect-ca`;
 - **private or public**: default to private.
 
 Then check that `gh` is logged in as an org owner (`gh api orgs/<org>/memberships/$(gh api user --jq .login) --jq .role` says `admin`). If it isn't, say that an owner must do step 3, before the first pull request merges, and carry on.
@@ -56,7 +57,7 @@ tag="$(gh release view --repo cloudfeaster/jetstream --json tagName --jq .tagNam
 uvx --from "git+https://github.com/cloudfeaster/jetstream@${tag}" jetstream new-repo --description "<description>"
 ```
 
-Add `--pack python` for a python repo, `--pack website` for a website, and both for both. If `new-repo` reports a problem, tell the user what it said.
+Add `--pack python` for a python repo, `--pack website` for a website, and both for both. For a redirect repo, add `--pack redirect --target <target>`. If `new-repo` reports a problem, tell the user what it said.
 
 ## 5. Set up and check
 
@@ -84,4 +85,5 @@ Wait for `jetstream lint` (`gh pr checks --watch`), and report the pull request'
 List these for the user, with links to the docs:
 
 1. anything in step 3 that wasn't done, for an org owner to do before the first pull request merges;
-1. once it merges, test the alert sync and the updates by running each workflow by hand on `main` (their "Adding a repo" sections).
+1. once it merges, test the alert sync and the updates by running each workflow by hand on `main` (their "Adding a repo" sections);
+1. for a redirect repo, the steps in `.jetstream/docs/redirect/redirect.md`, "Putting it live", for its domain: verifying the domain, its DNS records, the Pages settings, the deploy, enforcing HTTPS and checking it. They need an owner, and access to the domain's DNS.

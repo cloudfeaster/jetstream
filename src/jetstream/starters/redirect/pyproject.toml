@@ -1,0 +1,3 @@
+[tool.jetstream.redirect]
+# Where the site's pages send each visitor, with the path they asked for.
+target = "$target"
