@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.2.0](https://github.com/cloudfeaster/jetstream/compare/v1.1.0...v1.2.0) (2026-12-05)
+
+
+### Features
+
+* check how shell scripts are formatted, with shfmt ([#191](https://github.com/cloudfeaster/jetstream/issues/191)) ([eb96021](https://github.com/cloudfeaster/jetstream/commit/eb960210bab58774013cd7f0d948f5b80b518bb1))
+* make VS Code's markdownlint extension check the same rules as mado ([#190](https://github.com/cloudfeaster/jetstream/issues/190)) ([50324ca](https://github.com/cloudfeaster/jetstream/commit/50324ca673839388bb294777420baebdafac5c66))
+
+
+### Bug Fixes
+
+* check assert False everywhere, and private member access outside tests ([#193](https://github.com/cloudfeaster/jetstream/issues/193)) ([9b10ee4](https://github.com/cloudfeaster/jetstream/commit/9b10ee49d3817188abc3bc3d26005c15df84c81f))
+* keep git's hook variables out of the tests' git commands ([#188](https://github.com/cloudfeaster/jetstream/issues/188)) ([1bc3a20](https://github.com/cloudfeaster/jetstream/commit/1bc3a207eef50b1a827bf9b4e96bc416d0364184))
+* wrap URLs in a new repo's README description, so mado passes ([#187](https://github.com/cloudfeaster/jetstream/issues/187)) ([21c64c7](https://github.com/cloudfeaster/jetstream/commit/21c64c72f3b7e8cf16c38cd4bd97852548fa5259))
+
+
+### Documentation
+
+* say which website checks the website pack leaves out, and why ([#192](https://github.com/cloudfeaster/jetstream/issues/192)) ([b8731c1](https://github.com/cloudfeaster/jetstream/commit/b8731c15f648e3e3f65009d2112a12a929e804e1))
+
 ## [1.1.0](https://github.com/cloudfeaster/jetstream/compare/v1.0.2...v1.1.0) (2026-12-05)
 
 
