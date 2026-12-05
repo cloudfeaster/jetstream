@@ -4,6 +4,47 @@
     // cfg4dev.sh activates .venv, so the Python extension shouldn't as well.
     "python.terminal.activateEnvironment": false,
 
+    // The markdownlint extension checks the same rules as the mado hook
+    // (mado.toml), and no others. markdownlint has dropped MD002 and MD006,
+    // so the extension ignores them; mado still checks them.
+    "markdownlint.config": {
+        "default": false,
+        "MD001": true,
+        "MD002": true,
+        "MD003": true,
+        "MD004": true,
+        "MD005": true,
+        "MD006": true,
+        "MD007": true,
+        "MD009": true,
+        "MD010": true,
+        "MD012": true,
+        "MD014": true,
+        "MD018": true,
+        "MD019": true,
+        "MD020": true,
+        "MD021": true,
+        "MD022": true,
+        "MD023": true,
+        "MD025": true,
+        "MD027": true,
+        "MD028": true,
+        "MD029": true,
+        "MD030": true,
+        "MD031": true,
+        "MD032": true,
+        "MD034": true,
+        "MD035": true,
+        "MD036": true,
+        "MD037": true,
+        "MD038": true,
+        "MD039": true,
+        "MD040": true,
+        "MD041": true,
+        "MD046": true,
+        "MD047": true
+    },
+
     // Every new terminal runs terminal-init.sh, which sources cfg4dev.sh.
     "terminal.integrated.profiles.linux": {
         "bash": {
