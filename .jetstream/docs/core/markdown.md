@@ -2,7 +2,7 @@
 
 # Markdown
 
-The `mado` hook lints every Markdown file with [mado](https://github.com/akiomik/mado), which implements markdownlint's rules. The rules it checks are listed in `mado.toml`, which jetstream owns.
+The `mado` hook lints every Markdown file with [mado](https://github.com/akiomik/mado), which implements markdownlint's rules. The rules it checks are listed in `mado.toml`, which jetstream owns. In VS Code, the markdownlint extension checks the same rules, and no others (`.vscode/settings.json`).
 
 Two rules are deliberately left out:
 
