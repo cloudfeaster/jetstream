@@ -104,7 +104,7 @@ A site that keeps track of its traffic uses [Cloudflare Web Analytics](https://w
 1. Add the script once, in the `<head>` of the layout every page uses, with `is:inline`, so Astro leaves it as it is, and a `gitleaks:allow` comment on the same line:
 
     ```astro
-    <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "<token>"}'></script><!-- gitleaks:allow -->
+    <script is:inline type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "<token>"}'></script><!-- gitleaks:allow -->
     ```
 
 The token isn't a secret, since every visitor's browser gets it, but gitleaks reads a `"token"` with a value as one, so without the comment the `gitleaks` hook fails. `astro build` escapes the quotes in `dist/`, so `run-check-dist.sh` passes either way.
