@@ -1,6 +1,8 @@
 """Tests for ``jetstream new-repo``."""
 
 import json
+import subprocess
+import sys
 import tomllib
 from importlib.metadata import version
 from pathlib import Path
@@ -91,6 +93,37 @@ def test_redirect_repo_sends_its_visitors_to_the_target(empty: Path, tmp_path: P
     assert "- [redirect.md](.jetstream/docs/redirect/redirect.md): " in (empty / "CONTRIBUTING.md").read_text()
     redirect.build(empty, tmp_path / "site")
     assert (tmp_path / "site" / "index.html").read_text() == redirect.page(TARGET)
+
+
+@pytest.mark.parametrize(
+    ("text", "markdown"),
+    [
+        ("Redirects example.ca to https://example.com", "Redirects example.ca to <https://example.com>"),
+        ("See https://example.com/a_b?c=d#e.", "See <https://example.com/a_b?c=d#e>."),
+        ("Docs (at http://example.com), or mail me+repo@example.co.uk!", "Docs (at <http://example.com>), or mail <me+repo@example.co.uk>!"),
+        ("Already <https://example.com> and [a link](https://example.com)", "Already <https://example.com> and [a link](https://example.com)"),
+        (DESCRIPTION, DESCRIPTION),
+    ],
+)
+def test_markdown_text_wraps_bare_urls_and_email_addresses(text: str, markdown: str) -> None:
+    """Each bare URL and email address goes in <>, without the punctuation after it; one already in <> or a link is left alone."""
+    assert new_repo.markdown_text(text) == markdown
+
+
+def test_readme_with_a_url_in_its_description_passes_mado(empty: Path) -> None:
+    """A description naming a URL and an email address doesn't make the new README fail mado (MD034), and pyproject.toml keeps it as given."""
+    description: str = "Redirects example.ca to https://example.com. Questions: info@example.com"
+    new_repo.new_repo(empty, description, ("core",))
+    assert pyproject_of(empty)["project"]["description"] == description
+    result: subprocess.CompletedProcess[str] = subprocess.run(  # noqa: S603 (only the test's own arguments)
+        [str(Path(sys.prefix) / "bin" / "mado"), "check", "--", "README.md"],
+        cwd=empty,
+        capture_output=True,
+        text=True,
+        check=False,
+        stdin=subprocess.DEVNULL,  # mado reads stdin when it's an open pipe
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_hatchling_pin_matches_jetstreams_own() -> None:
