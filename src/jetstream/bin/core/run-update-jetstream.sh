@@ -87,12 +87,13 @@ main() {
     python -I -m jetstream.update tree "${tmp}/status" "${base_tree}" > "${tmp}/tree.json"
 
     local body
-    body="$(cat <<EOF
+    body="$(
+        cat << EOF
 Updates jetstream from ${pin} to ${latest}: the pin in \`pyproject.toml\`, \`uv.lock\`, and what \`jetstream sync\` changes, which is what the release changes in this repo. Release notes: ${source%.git}/releases/tag/${latest}
 
 Opened by the \`jetstream-update.yaml\` workflow, which resets \`${BRANCH}\` each time there's a newer release or \`${BASE}\` moves on, so don't push to it.
 EOF
-)"
+    )"
 
     local tree commit
     tree="$(gh api -X POST "repos/{owner}/{repo}/git/trees" --input "${tmp}/tree.json" --jq .sha)"
