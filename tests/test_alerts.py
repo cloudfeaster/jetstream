@@ -3,7 +3,7 @@
 import json
 from datetime import date
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 import pytest
 
@@ -12,14 +12,14 @@ from jetstream import alerts
 TODAY: Final[date] = date(2026, 11, 19)
 
 
-def alert(number: int, state: str, ids: tuple[str, ...], dismissed_comment: str | None = None) -> dict[str, Any]:
+def alert(number: int, state: str, ids: tuple[str, ...], dismissed_comment: str | None = None) -> alerts.Alert:
     """Return a Dependabot alert, as the API returns it, with just the fields the sync reads."""
     return {
         "number": number,
         "state": state,
         "dismissed_comment": dismissed_comment,
         "dismissed_reason": "tolerable_risk" if state == "dismissed" else None,
-        "security_advisory": {"ghsa_id": ids[0], "identifiers": [{"type": "GHSA" if i.startswith("GHSA") else "CVE", "value": i} for i in ids]},
+        "security_advisory": {"ghsa_id": ids[0], "identifiers": [{"value": i} for i in ids]},
     }
 
 

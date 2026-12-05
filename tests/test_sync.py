@@ -397,7 +397,7 @@ def test_a_removed_key_the_repo_doesnt_have_is_not_a_difference(synced: Path, mo
 @pytest.mark.parametrize("removed", sync.REMOVED_KEYS)
 def test_no_pack_sets_a_removed_key(removed: sync.KeyPath) -> None:
     """A removed key isn't one any pack sets, nor a table holding one or a key inside one, or sync would write it and delete it."""
-    keys: dict[sync.KeyPath, Any] = sync.expected((*sync.PACKS, sync.ACTIONS_PACK, sync.SELF_PACK)).pyproject_keys
+    keys: dict[sync.KeyPath, sync.TOMLValue] = sync.expected((*sync.PACKS, sync.ACTIONS_PACK, sync.SELF_PACK)).pyproject_keys
     clashes: list[sync.KeyPath] = [key for key in keys if key[: len(removed)] == removed or removed[: len(key)] == key]
     assert clashes == []
 

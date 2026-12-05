@@ -25,12 +25,14 @@ import tomllib
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final, TypeIs
 
 import tomlkit
 import tomlkit.items
+from tomlkit.container import Container, OutOfOrderTableProxy
 
 if TYPE_CHECKING:
+    import datetime as dt
     from importlib.resources.abc import Traversable
 
 # Every pack, in the order their parts are combined. core is required.
@@ -73,6 +75,13 @@ PACKAGE: Final[Traversable] = files("jetstream")
 
 type KeyPath = tuple[str, ...]
 
+# A value tomllib parses, and a table of them.
+type TOMLValue = str | int | float | bool | dt.datetime | dt.date | dt.time | list[TOMLValue] | dict[str, TOMLValue]
+type TOMLTable = dict[str, TOMLValue]
+
+# A tomlkit node that holds keys: the document, a table, or a table whose parts are apart in the file.
+type TOMLContainer = Container | tomlkit.items.AbstractTable | OutOfOrderTableProxy
+
 # The pyproject.toml keys and tables an earlier release set and this one
 # doesn't, so a repo that took that release still has them: such as a tool's
 # table, once jetstream stops running the tool. None may be a key any pack sets.
@@ -100,7 +109,7 @@ class Expected:
     packs: tuple[str, ...]
     files: dict[str, Owned]  # repo-relative path -> content
     gitignore_block: str  # from GITIGNORE_START to GITIGNORE_END, with a final newline
-    pyproject_keys: dict[KeyPath, Any]  # (table, ..., key) -> value
+    pyproject_keys: dict[KeyPath, TOMLValue]  # (table, ..., key) -> value
 
 
 def repo_root(start: Path | None = None) -> Path:
@@ -143,7 +152,7 @@ def read_packs(root: Path) -> tuple[str, ...]:
     """Return the packs in ``root``'s ``[tool.jetstream] packs``, in PACKS order, then any pack jetstream adds itself."""
     pyproject: Path = root / "pyproject.toml"
     try:
-        config: dict[str, Any] = tomllib.loads(pyproject.read_text())
+        config: TOMLTable = tomllib.loads(pyproject.read_text())
     except FileNotFoundError as e:
         msg: str = f"no pyproject.toml in {root}"
         raise SyncError(msg) from e
@@ -151,8 +160,9 @@ def read_packs(root: Path) -> tuple[str, ...]:
         msg: str = f"can't parse pyproject.toml: {e}"
         raise SyncError(msg) from e
 
-    packs: object = config.get("tool", {}).get("jetstream", {}).get("packs")
-    if not isinstance(packs, list) or not all(isinstance(pack, str) for pack in packs):
+    value: TOMLValue | None = subtable(config, "tool", "jetstream").get("packs")
+    packs: list[str] = [pack for pack in value if isinstance(pack, str)] if isinstance(value, list) else []
+    if not isinstance(value, list) or len(packs) != len(value):
         msg: str = 'pyproject.toml needs [tool.jetstream] packs, a list such as ["core"]'
         raise SyncError(msg)
     unknown: list[str] = [pack for pack in packs if pack not in PACKS]
@@ -168,7 +178,7 @@ def read_packs(root: Path) -> tuple[str, ...]:
     # and for the actions in the workflows it ships. Any other repo gets
     # Dependabot updates for its own actions, if it has any.
     added: tuple[str, ...] = ()
-    if config.get("project", {}).get("name") == DISTRIBUTION:
+    if subtable(config, "project").get("name") == DISTRIBUTION:
         added = (SELF_PACK,)
     elif has_own_actions(root):
         added = (ACTIONS_PACK,)
@@ -203,9 +213,19 @@ def is_executable(entry: Traversable) -> bool:
     return isinstance(entry, Path) and bool(entry.stat().st_mode & 0o111)
 
 
-def flatten(table: dict[str, Any], prefix: KeyPath = ()) -> dict[KeyPath, Any]:
+def subtable(table: TOMLTable, *keys: str) -> TOMLTable:
+    """Return the table at ``keys`` in a parsed TOML ``table``, or an empty one if there isn't one."""
+    for key in keys:
+        value: TOMLValue | None = table.get(key)
+        if not isinstance(value, dict):
+            return {}
+        table = value
+    return table
+
+
+def flatten(table: TOMLTable, prefix: KeyPath = ()) -> dict[KeyPath, TOMLValue]:
     """Return the leaf keys of a parsed TOML ``table``, by their path."""
-    leaves: dict[KeyPath, Any] = {}
+    leaves: dict[KeyPath, TOMLValue] = {}
     for key, value in table.items():
         path: KeyPath = (*prefix, key)
         if isinstance(value, dict):
@@ -229,7 +249,7 @@ def expected(packs: tuple[str, ...]) -> Expected:
     owned: dict[str, Owned] = {}
     generated: dict[str, list[str]] = {name: [] for name in GENERATED_FILES}
     gitignore: list[str] = []
-    pyproject_keys: dict[KeyPath, Any] = {}
+    pyproject_keys: dict[KeyPath, TOMLValue] = {}
 
     for pack in packs:
         for path, entry in walk(PACKAGE / "files" / pack).items():
@@ -296,25 +316,46 @@ def unwrap(value: object) -> object:
     return value.unwrap() if isinstance(value, tomlkit.items.Item) else value
 
 
-def get_key(document: tomlkit.TOMLDocument, path: KeyPath) -> tuple[bool, Any]:
-    """Return (whether ``path`` is set in ``document``, its value)."""
-    node: Any = document
+def is_container(node: object) -> TypeIs[TOMLContainer]:
+    """Return whether a tomlkit ``node`` holds keys."""
+    return isinstance(node, (Container, tomlkit.items.AbstractTable, OutOfOrderTableProxy))
+
+
+def node_at(document: tomlkit.TOMLDocument, path: KeyPath) -> object | None:
+    """Return the tomlkit node at ``path`` in ``document``, or None if it isn't set (TOML has no null)."""
+    node: object = document
     for key in path:
-        if not hasattr(node, "keys") or key not in node:
-            return False, None
+        if not is_container(node) or key not in node:
+            return None
         node = node[key]
-    return True, unwrap(node)
+    return node
+
+
+def get_key(document: tomlkit.TOMLDocument, path: KeyPath) -> tuple[bool, object]:
+    """Return (whether ``path`` is set in ``document``, its value)."""
+    node: object | None = node_at(document, path)
+    return node is not None, unwrap(node)
+
+
+def table_at(document: tomlkit.TOMLDocument, path: KeyPath) -> TOMLContainer:
+    """Return the table at ``path`` in ``document``, adding tables as needed."""
+    node: TOMLContainer = document
+    for depth, key in enumerate(path):
+        if key not in node:
+            # A table with only sub-tables ([tool]) is a super table, so no empty header is written.
+            node[key] = tomlkit.table(is_super_table=depth < len(path) - 1)
+        child: object = node[key]
+        if not is_container(child):
+            msg: str = f"pyproject.toml: {'.'.join(path[: depth + 1])} isn't a table"
+            raise SyncError(msg)
+        node = child
+    return node
 
 
 def set_key(document: tomlkit.TOMLDocument, path: KeyPath, value: object) -> None:
     """Set ``path`` in ``document`` to ``value``, adding tables as needed and keeping the rest as it is."""
-    node: Any = document
-    for depth, key in enumerate(path[:-1]):
-        if key not in node:
-            # A table with only sub-tables ([tool]) is a super table, so no empty header is written.
-            node[key] = tomlkit.table(is_super_table=depth < len(path) - 2)
-        node = node[key]
-    item: Any = tomlkit.item(value)
+    node: TOMLContainer = table_at(document, path[:-1])
+    item: tomlkit.items.Item = tomlkit.item(value)
     if isinstance(item, tomlkit.items.Array) and len(item) > 1:
         item.multiline(multiline=True)
     node[path[-1]] = item
@@ -387,7 +428,7 @@ def differences(root: Path, want: Expected) -> list[str]:
     document: tomlkit.TOMLDocument = tomlkit.parse((root / "pyproject.toml").read_text())
     for key_path, value in want.pyproject_keys.items():
         present: bool
-        actual: Any
+        actual: object
         present, actual = get_key(document, key_path)
         if not present:
             found.append(f"pyproject.toml: {format_key(key_path)} is missing; jetstream sets {tomlkit.item(value).as_string()}")
@@ -435,13 +476,10 @@ def sync(root: Path) -> list[str]:
     original: str = pyproject.read_text()
     document: tomlkit.TOMLDocument = tomlkit.parse(original)
     for path in removed_keys(document):
-        parent: Any = document
-        for key in path[:-1]:
-            parent = parent[key]
-        del parent[path[-1]]
+        del table_at(document, path[:-1])[path[-1]]
     for key_path, value in want.pyproject_keys.items():
         present: bool
-        actual: Any
+        actual: object
         present, actual = get_key(document, key_path)
         if not present or actual != value:
             set_key(document, key_path, value)
