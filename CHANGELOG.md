@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.0](https://github.com/cloudfeaster/jetstream/compare/v1.0.2...v1.1.0) (2026-12-05)
+
+
+### Features
+
+* a redirect pack, so another domain goes to a website's domain ([#183](https://github.com/cloudfeaster/jetstream/issues/183)) ([0375388](https://github.com/cloudfeaster/jetstream/commit/0375388b4faf5ab1e8d8e8377894976dd64ffdf0))
+
+
+### Bug Fixes
+
+* match Cloudflare's current Web Analytics snippet ([#180](https://github.com/cloudfeaster/jetstream/issues/180)) ([41ed87f](https://github.com/cloudfeaster/jetstream/commit/41ed87fff7af3accf82ba8d2b68c340506965806))
+* pin filelock to 4.3.0, past its advisories ([#182](https://github.com/cloudfeaster/jetstream/issues/182)) ([da36427](https://github.com/cloudfeaster/jetstream/commit/da364278464b7b5caf447beb3048c1298b77fcbe))
+
+
+### Documentation
+
+* Cloudflare Web Analytics for websites ([#178](https://github.com/cloudfeaster/jetstream/issues/178)) ([5e16b1b](https://github.com/cloudfeaster/jetstream/commit/5e16b1ba8f23bcce7fbc44df32b4aa7f63d73713))
+
 ## [1.0.2](https://github.com/cloudfeaster/jetstream/compare/v1.0.1...v1.0.2) (2026-12-01)
 
 
