@@ -3,8 +3,9 @@
 It writes the files a repo owns from then on, from each pack's ``starters/<pack>/``:
 
 - each file there is a ``string.Template``, filled in with the repo's ``$name``,
-  ``$description``, ``$package`` (its Python import name), ``$tag`` (the jetstream
-  release that's running), ``$extras``, ``$packs`` and ``$target`` (a redirect
+  ``$description`` (and ``$markdown_description``, with each URL and email address
+  in ``<>``, so mado finds no bare URL), ``$package`` (its Python import name),
+  ``$tag`` (the jetstream release that's running), ``$extras``, ``$packs`` and ``$target`` (a redirect
   site's, from ``--target``); its path is a template
   too, and a ``.tmpl`` suffix is dropped (so jetstream's own linters skip it);
 - each pack's ``pyproject.toml`` is added after the earlier packs' (a pack
@@ -44,6 +45,9 @@ NOT_A_PACKAGE: Final[str] = "not a Python package: uv only manages the dev envir
 
 # A project name (PEP 508).
 NAME: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
+
+# A URL or email address, not already in <> or a link's (), up to the punctuation that ends a sentence around it.
+BARE_URL: Final[re.Pattern[str]] = re.compile(r"(?<![<(])(?:https?://[^\s<>]*[^\s<>.,;:!?)'\"]|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b)")
 
 # Docs for setting an org or a repo up, not for working in one, so CLAUDE.md doesn't import them.
 SETUP_DOCS: Final[frozenset[str]] = frozenset({"adopting.md", "dependabot-alerts.md", "jetstream-update.md", "new-repo.md", "org-setup.md"})
@@ -96,6 +100,11 @@ def starters(packs: tuple[str, ...]) -> dict[str, list[str]]:
     return found
 
 
+def markdown_text(text: str) -> str:
+    """Return ``text`` with each bare URL and email address in ``<>``, as Markdown wants them (mado's MD034)."""
+    return BARE_URL.sub(r"<\g<0>>", text)
+
+
 def render(template: str, values: dict[str, str]) -> str:
     """Return ``template`` filled in with ``values``, ending in exactly one newline."""
     return string.Template(template).substitute(values).rstrip("\n") + "\n"
@@ -116,6 +125,7 @@ def starter_files(name: str, description: str, packs: tuple[str, ...], target: s
         "target": target,
         "name": name,
         "description": description,
+        "markdown_description": markdown_text(description),
         "package": package_name(name),
         "tag": f"v{version(DISTRIBUTION)}",
         "extras": ",".join(packs),
