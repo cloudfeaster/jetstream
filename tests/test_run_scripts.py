@@ -268,6 +268,50 @@ def test_shellcheck_passes_with_no_shell_scripts(repo: Path, run: Run) -> None:
     assert run(repo, "run-shellcheck.sh").returncode == 0
 
 
+# --- shfmt
+
+# A script in jetstream's style: 4-space indents, indented case items, a space after a redirect, and its padding (two spaces before a comment) as written.
+SHFMT_GOOD: Final[str] = '#!/usr/bin/env bash\ncase "$1" in  # padded\n    a)\n        echo a > /dev/null\n        ;;\nesac\n'
+
+
+def test_shfmt_passes_a_script_in_jetstreams_style(repo: Path, run: Run) -> None:
+    """A script formatted in jetstream's style passes."""
+    add(repo, {"a.sh": SHFMT_GOOD})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-shfmt.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("bad", "good"),
+    [
+        ("        echo a", "  echo a"),  # 2-space indent
+        ("    a)", "a)"),  # case item not indented
+        ("> /dev/null", ">/dev/null"),  # no space after the redirect
+    ],
+)
+def test_shfmt_fails_and_shows_the_diff_then_write_fixes_it(repo: Path, run: Run, bad: str, good: str) -> None:
+    """A script in another style fails with a diff naming only that script, and --write rewrites it to pass."""
+    add(repo, {"a.sh": SHFMT_GOOD.replace(bad, good), "b.sh": SHFMT_GOOD})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-shfmt.sh")
+    assert result.returncode != 0
+    assert "--- a.sh.orig" in result.stdout
+    assert "b.sh" not in result.stdout
+    assert run(repo, "run-shfmt.sh", "--write").returncode == 0
+    assert (repo / "a.sh").read_text() == SHFMT_GOOD
+
+
+def test_shfmt_passes_with_no_shell_scripts(repo: Path, run: Run) -> None:
+    """A repo with no *.sh files passes, rather than shfmt reading stdin."""
+    assert run(repo, "run-shfmt.sh").returncode == 0
+
+
+def test_shfmt_rejects_unknown_arguments(repo: Path, run: Run) -> None:
+    """An argument other than --write is a usage error."""
+    result: subprocess.CompletedProcess[str] = run(repo, "run-shfmt.sh", "--fix")
+    assert result.returncode == 1
+    assert "usage: run-shfmt.sh [--write]" in result.stderr
+
+
 # --- sqlfluff
 
 # jetstream's sqlfluff keys, plus the dialect, which each repo sets.

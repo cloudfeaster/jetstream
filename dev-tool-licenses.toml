@@ -10,6 +10,7 @@
 # package = "SPDX license"  # what's bundled
 [bundled]
 shellcheck-py = "GPL-3.0-only"  # the ShellCheck binary in its wheels
+shfmt-py = "BSD-3-Clause"  # the shfmt binary in its wheels
 
 # A package whose metadata names no license the test recognises, or an AGPL
 # one, once a review has found it allowed: package = "SPDX license"
