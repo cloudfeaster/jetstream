@@ -9,9 +9,6 @@ line-length = 256
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "B011",    # assert False
-    "PT015",   # an assertion that always fails
-    "SLF001",  # private member access
     "D203",    # conflicts with D211 (no blank line before a class docstring)
     "D213",    # conflicts with D212 (a multi-line summary starts on the first line)
     "COM812",  # missing trailing comma: conflicts with the formatter
@@ -19,9 +16,11 @@ ignore = [
     "CPY001",  # copyright is stated once, in LICENSE (licensing.md)
 ]
 
-# assert is for tests: `python -O` strips it from product code
+# Tests may assert (`python -O` strips assert from product code) and reach
+# into what they test (private member access).
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101"]
+"**/tests/**" = ["S101", "SLF001"]
+"**/conftest.py" = ["S101", "SLF001"]
 
 [tool.ruff.lint.pylint]
 max-statements = 100
