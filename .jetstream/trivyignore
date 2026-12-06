@@ -8,3 +8,11 @@
 # One line per vulnerability, expiring 7 days out, so it's reviewed again:
 #
 #   CVE-2026-12345 exp:2026-12-01  # fixed in foo 1.2.3 (2026-11-26), inside the 7-day cooldown
+
+# glob 7.2.3, which Lighthouse CI brings in (src/jetstream/node/lighthouse: @lhci/cli
+# 0.16.1 > chrome-launcher ^0.13.4 > rimraf 3.0.2 > glob ^7.1.3). Fixed only in glob
+# 14.0.6: there's no fixed 7.x, rimraf 3 needs glob 7's callback API, and @lhci/cli
+# 0.16.1 is the latest. Not reachable: the flaw drops an `ignore` rule when root/cwd
+# contains braces, and rimraf passes no `ignore` while deleting chrome-launcher's own
+# temp profile. Revisit when @lhci/cli moves to chrome-launcher 1.x (no rimraf).
+CVE-2026-144291 exp:2026-12-13  # glob 7.2.3, MEDIUM; no fixed glob 7, waiting on @lhci/cli
