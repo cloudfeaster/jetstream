@@ -35,16 +35,67 @@ import urllib.parse
 import urllib.request
 from http import HTTPStatus
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final, NotRequired, TypedDict, cast
 
 import tomlkit
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from tomlkit.items import AbstractTable
 
 PINS_PATH: Final[Path] = Path(__file__).resolve().parent.parent / "binaries.toml"
 COOLDOWN: Final[dt.timedelta] = dt.timedelta(days=7)
 API_TIMEOUT_SECONDS: Final[int] = 30
+
+
+class Asset(TypedDict):
+    """A release asset, as the GitHub API reports it."""
+
+    name: str
+    digest: NotRequired[str | None]
+
+
+class Release(TypedDict):
+    """A GitHub release, as the API reports it; from github.com's pages, only its tag and date."""
+
+    tag_name: str
+    published_at: str
+    assets: NotRequired[list[Asset]]
+
+
+class License(TypedDict):
+    """A repo's license, as the GitHub API reports it."""
+
+    spdx_id: str | None
+
+
+class Repo(TypedDict):
+    """The part of a repo the GitHub API reports that's used here."""
+
+    license: NotRequired[License | None]
+
+
+class PlatformPin(TypedDict):
+    """A tool's pin for one platform, in binaries.toml."""
+
+    platform: str
+    sha256: str
+
+
+# A tool's pin in binaries.toml (its keys have hyphens, so it's declared this way).
+Pin = TypedDict(
+    "Pin",
+    {
+        "repo": str,
+        "license": str,
+        "github-license": NotRequired[str],
+        "version": str,
+        "tag": str,
+        "asset": str,
+        "member": NotRequired[str],
+        "checksums": str,
+        "platforms": dict[str, PlatformPin],
+    },
+)
 
 
 class UpdateError(Exception):
@@ -55,8 +106,8 @@ class AllowListError(UpdateError):
     """The GitHub API refused GITHUB_TOKEN, because the repo's org has an IP allow list that this IP isn't on."""
 
 
-def github_api(path: str) -> dict[str, Any]:
-    """GET ``path`` from the GitHub REST API, with GITHUB_TOKEN if it's set."""
+def github_api(path: str) -> object:
+    """GET ``path`` from the GitHub REST API, with GITHUB_TOKEN if it's set; return the JSON value."""
     headers: dict[str, str] = {"Accept": "application/vnd.github+json"}
     token: str | None = os.environ.get("GITHUB_TOKEN")
     if token:
@@ -108,12 +159,12 @@ def version_from_tag(tag_template: str, tag: str) -> str:
     return tag[len(prefix) : len(tag) - len(suffix)]
 
 
-def released_at(release: dict[str, Any]) -> dt.datetime:
+def released_at(release: Release) -> dt.datetime:
     """Return when ``release`` was published."""
     return dt.datetime.fromisoformat(release["published_at"])
 
 
-def is_past_cooldown(release: dict[str, Any], now: dt.datetime) -> bool:
+def is_past_cooldown(release: Release, now: dt.datetime) -> bool:
     """Return whether ``release`` is old enough to pin."""
     return now - released_at(release) >= COOLDOWN
 
@@ -138,7 +189,7 @@ def fetch_text(path: str) -> str:
     return fetch(path)[1]
 
 
-def latest_release_from_web(repo: str) -> dict[str, Any]:
+def latest_release_from_web(repo: str) -> Release:
     """Return ``repo``'s latest release, its tag_name and published_at, from github.com's pages rather than its API.
 
     The tag is where /releases/latest redirects to. The date is the release's
@@ -172,9 +223,9 @@ def parse_checksums(text: str) -> dict[str, str]:
     return result
 
 
-def platform_digests(pin: dict[str, Any], version: str, release: dict[str, Any]) -> dict[str, str]:
+def platform_digests(pin: Pin, version: str, release: Release) -> dict[str, str]:
     """Return each platform's SHA-256 for ``version``, checked against the project's checksums."""
-    assets: dict[str, dict[str, Any]] = {asset["name"]: asset for asset in release["assets"]}
+    assets: dict[str, Asset] = {asset["name"]: asset for asset in release.get("assets", [])}
     published: dict[str, dict[str, str]] = {}  # checksums file name -> its parsed contents
     result: dict[str, str] = {}
     for tag, platform_pin in pin["platforms"].items():
@@ -211,10 +262,11 @@ def update(pins: tomlkit.TOMLDocument, tool: str, version: str | None, now: dt.d
     if tool not in pins:
         msg: str = f"no tool {tool} in {PINS_PATH.name}; tools are {', '.join(pins)}"
         raise UpdateError(msg)
-    pin: Any = pins[tool]  # a tomlkit table, edited in place
-    release: dict[str, Any]
+    table: AbstractTable = cast("AbstractTable", pins[tool])  # edited in place, to keep binaries.toml's layout
+    pin: Pin = cast("Pin", table.unwrap())
+    release: Release
     if version is None:
-        release = github_api(f"repos/{pin['repo']}/releases/latest")
+        release = cast("Release", github_api(f"repos/{pin['repo']}/releases/latest"))
         version = version_from_tag(pin["tag"], release["tag_name"])
         if not is_past_cooldown(release, now):
             msg: str = f"{tool} {version} was released {released_at(release):%Y-%m-%d}, under {COOLDOWN.days} days ago; wait, or name the version to pin it anyway"
@@ -223,7 +275,7 @@ def update(pins: tomlkit.TOMLDocument, tool: str, version: str | None, now: dt.d
             )
     else:
         tag: str = pin["tag"].format(version=version)
-        release = github_api(f"repos/{pin['repo']}/releases/tags/{tag}")
+        release = cast("Release", github_api(f"repos/{pin['repo']}/releases/tags/{tag}"))
 
     digests: dict[str, str] = platform_digests(pin, version, release)
     # The nightly --check can't compare the license of a tool whose org has an IP allow list, so a bump does.
@@ -231,31 +283,34 @@ def update(pins: tomlkit.TOMLDocument, tool: str, version: str | None, now: dt.d
     if changed:
         raise UpdateError(changed)
     old_version: str = pin["version"]
-    pin["version"] = version
+    table["version"] = version
+    platforms: AbstractTable = cast("AbstractTable", table["platforms"])
     for tag, sha256 in digests.items():
-        pin["platforms"][tag]["sha256"] = sha256
+        cast("AbstractTable", platforms[tag])["sha256"] = sha256
     if old_version == version:
         return f"{tool} {version}: already pinned; SHA-256s match GitHub's digests and the project's checksums"
     return f"{tool}: {old_version} -> {version}"
 
 
-def license_change(tool: str, pin: Mapping[str, Any]) -> str | None:
+def license_change(tool: str, pin: Pin) -> str | None:
     """Return a line if GitHub reports a different license for ``tool``'s repo than its pin records."""
     recorded: str = pin.get("github-license", pin["license"])
-    reported: str = (github_api(f"repos/{pin['repo']}").get("license") or {}).get("spdx_id") or "none"
+    repo: Repo = cast("Repo", github_api(f"repos/{pin['repo']}"))
+    license_: License | None = repo.get("license")
+    reported: str = (license_ and license_.get("spdx_id")) or "none"
     if reported == recorded:
         return None
     return f"{tool}: GitHub reports the license {reported}, not {recorded}; review it, and update its license in {PINS_PATH.name}"
 
 
-def latest_and_license(tool: str, pin: Mapping[str, Any]) -> tuple[dict[str, Any], str | None, str]:
+def latest_and_license(tool: str, pin: Pin) -> tuple[Release, str | None, str]:
     """Return ``tool``'s latest release, a line if its license changed, and a note to add to its report.
 
     If the API refuses GITHUB_TOKEN because of the org's IP allow list, the
     release comes from github.com's pages, and the license isn't compared.
     """
     try:
-        return github_api(f"repos/{pin['repo']}/releases/latest"), license_change(tool, pin), ""
+        return cast("Release", github_api(f"repos/{pin['repo']}/releases/latest")), license_change(tool, pin), ""
     except AllowListError:
         note: str = "; license not compared, as the org's IP allow list refuses the API here, so bumping it compares it"
         return latest_release_from_web(pin["repo"]), None, note
@@ -267,9 +322,9 @@ def check(pins: tomlkit.TOMLDocument, now: dt.datetime, *, verbose: bool = False
     With ``verbose``, also print each tool's pinned and latest versions, and what that means.
     """
     stale: list[str] = []
-    for tool, pin in pins.items():
+    for tool, pin in cast("dict[str, Pin]", pins.unwrap()).items():
         try:
-            release: dict[str, Any]
+            release: Release
             changed: str | None
             note: str
             release, changed, note = latest_and_license(tool, pin)

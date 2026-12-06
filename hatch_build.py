@@ -30,7 +30,7 @@ import tomllib
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import IO, Any, Final, NamedTuple, NoReturn, override
+from typing import IO, Any, Final, NamedTuple, NoReturn, NotRequired, TypedDict, override
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
@@ -82,10 +82,28 @@ class Binary(NamedTuple):
         return f"https://github.com/{self.path}"
 
 
+class PlatformPin(TypedDict):
+    """A tool's pin for one platform, in binaries.toml."""
+
+    platform: str
+    sha256: str
+
+
+class Pin(TypedDict):
+    """The part of a tool's pin in binaries.toml that the build reads."""
+
+    repo: str
+    version: str
+    tag: str
+    asset: str
+    member: NotRequired[str]
+    platforms: dict[str, PlatformPin]
+
+
 def load_binaries(pins_path: Path, tag: str) -> list[Binary]:
     """Read the pins in ``pins_path`` and resolve each tool for platform ``tag``."""
     try:
-        pins: dict[str, Any] = tomllib.loads(pins_path.read_text())
+        pins: dict[str, Pin] = tomllib.loads(pins_path.read_text())
     except (OSError, tomllib.TOMLDecodeError) as e:
         fail(f"can't read {pins_path.name}: {e}")
 
@@ -93,7 +111,7 @@ def load_binaries(pins_path: Path, tag: str) -> list[Binary]:
     for name, pin in pins.items():
         try:
             version: str = pin["version"]
-            platform_pin: dict[str, str] | None = pin["platforms"].get(tag)
+            platform_pin: PlatformPin | None = pin["platforms"].get(tag)
             if platform_pin is None:
                 fail(f"{pins_path.name} has no {tag} pin for {name}")
             fields: dict[str, str] = {"version": version, "platform": platform_pin["platform"]}

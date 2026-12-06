@@ -24,7 +24,7 @@ import sys
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Final, TypedDict
 
 # Every exception file, jetstream's and the repo's, for every scanner.
 EXCEPTION_FILES: Final[tuple[str, ...]] = (".jetstream/trivyignore", ".trivyignore", ".jetstream/pip-audit-ignore", ".pip-audit-ignore")
@@ -90,7 +90,30 @@ def read_exceptions(root: Path, today: date) -> dict[str, list[Accepted]]:
     return found
 
 
-def plan(alerts: list[dict[str, Any]], exceptions: dict[str, list[Accepted]]) -> list[Change]:
+class Identifier(TypedDict):
+    """One of an advisory's IDs (its GHSA ID, a CVE ID, ...)."""
+
+    value: str
+
+
+class Advisory(TypedDict):
+    """The part of an alert's advisory that's used here."""
+
+    ghsa_id: str
+    identifiers: list[Identifier]
+
+
+class Alert(TypedDict):
+    """The part of a Dependabot alert, as the GitHub API reports it, that's used here."""
+
+    number: int
+    state: str
+    security_advisory: Advisory
+    dismissed_comment: str | None
+    dismissed_reason: str | None
+
+
+def plan(alerts: list[Alert], exceptions: dict[str, list[Accepted]]) -> list[Change]:
     """Return the changes that make ``alerts`` match ``exceptions``."""
     changes: list[Change] = []
     for alert in alerts:
@@ -133,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write("usage: python -m jetstream.alerts plan ALERTS_JSON\n")
             return EXIT_ERROR
     try:
-        alerts: list[dict[str, Any]] = json.loads(Path(alerts_json).read_text())
+        alerts: list[Alert] = json.loads(Path(alerts_json).read_text())
         changes: list[Change] = plan(alerts, read_exceptions(Path.cwd(), datetime.now(UTC).date()))
     except AlertsError as e:
         sys.stderr.write(f"*** jetstream alerts: {e}\n")

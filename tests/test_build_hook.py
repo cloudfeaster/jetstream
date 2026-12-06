@@ -269,7 +269,7 @@ def test_a_failed_build_leaves_no_temporary_folder(tmp_path: Path, monkeypatch: 
     work.mkdir()
     monkeypatch.setattr(hatch_build.tempfile, "tempdir", str(work))
     monkeypatch.setattr(hatch_build.urllib.request, "urlopen", lambda _url, **_kwargs: Response(b"half", 8))
-    hook: Any = hatch_build.JetstreamBuildHook(str(ROOT), {}, None, None, str(tmp_path), "wheel")
+    hook: hatch_build.JetstreamBuildHook = hatch_build.JetstreamBuildHook(str(ROOT), {}, None, None, str(tmp_path), "wheel")
     with pytest.raises(SystemExit):
         hook.initialize("standard", {"shared_scripts": {}})
     assert list(work.iterdir()) == []

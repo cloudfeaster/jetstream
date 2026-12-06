@@ -4,7 +4,7 @@ import io
 import json
 import re
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 import pytest
 
@@ -69,7 +69,7 @@ def test_tree_lists_each_change(tmp_path: Path) -> None:
     (tmp_path / "cfg4dev.sh").write_text("#!/bin/bash\n")
     (tmp_path / "cfg4dev.sh").chmod(0o755)
     status: bytes = b" M uv.lock\0?? cfg4dev.sh\0 D .github/workflows/jetstream-old.yaml\0"
-    request: dict[str, Any] = update.tree(tmp_path, status, "base")
+    request: update.TreeRequest = update.tree(tmp_path, status, "base")
     assert request == {
         "base_tree": "base",
         "tree": [
@@ -103,7 +103,7 @@ def test_main_runs_each_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 
     (tmp_path / "status").write_bytes(b" M pyproject.toml\0")
     assert update.main(["tree", "status", "base"]) == update.EXIT_OK
-    sent: dict[str, Any] = json.loads(capsys.readouterr().out)
+    sent: update.TreeRequest = json.loads(capsys.readouterr().out)
     assert [entry["path"] for entry in sent["tree"]] == ["pyproject.toml"]
 
 

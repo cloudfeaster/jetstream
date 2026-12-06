@@ -26,7 +26,7 @@ import json
 import re
 import sys
 from pathlib import Path, PurePosixPath
-from typing import Any, Final
+from typing import Final, TypedDict
 
 # The licenses licensing.md allows in a product dependency. An exception is a
 # change to jetstream, not to a repo (licensing.md "Exceptions"). OFL-1.1 is
@@ -84,7 +84,30 @@ def allows(expression: str, allowed: frozenset[str]) -> bool:
     return result and position == len(words)
 
 
-def installed_path(packages: dict[str, dict[str, Any]], owner: str, name: str) -> str | None:
+class Package(TypedDict, total=False):
+    """A package's entry in package-lock.json; npm leaves out any key that doesn't apply."""
+
+    name: str  # for a linked or workspace package
+    version: str
+    license: object  # an SPDX expression, or, from old packages, anything
+    resolved: str
+    link: bool
+    dev: bool
+    optional: bool
+    dependencies: dict[str, str]
+    devDependencies: dict[str, str]
+    optionalDependencies: dict[str, str]
+    workspaces: list[str] | dict[str, list[str]]
+
+
+class Lockfile(TypedDict, total=False):
+    """The part of package-lock.json that's used here: ``packages``, by path, written by npm 7 and later."""
+
+    lockfileVersion: int
+    packages: dict[str, Package]
+
+
+def installed_path(packages: dict[str, Package], owner: str, name: str) -> str | None:
     """Return where in ``packages`` the dependency ``name`` of the package at ``owner`` is installed, found as Node finds it: in the nearest node_modules/ at or above ``owner``."""
     folder: str = owner
     while True:
@@ -107,13 +130,13 @@ def is_own(path: str, workspaces: list[str]) -> bool:
     return bool(matches) and not matches[-1].startswith("!")
 
 
-def failures(lockfile: dict[str, Any]) -> list[str]:
+def failures(lockfile: Lockfile) -> list[str]:
     """Return a line for each product dependency in ``lockfile`` whose license isn't allowed."""
-    packages: dict[str, dict[str, Any]] = lockfile.get("packages", {})
+    packages: dict[str, Package] = lockfile.get("packages", {})
     workspaces: list[str] | dict[str, list[str]] = packages.get("", {}).get("workspaces", [])
     patterns: list[str] = workspaces.get("packages", []) if isinstance(workspaces, dict) else workspaces
-    own: dict[str, dict[str, Any]] = {path: package for path, package in packages.items() if is_own(path, patterns)}
-    links: dict[str, str] = {path: package["resolved"] for path, package in packages.items() if package.get("link")}
+    own: dict[str, Package] = {path: package for path, package in packages.items() if is_own(path, patterns)}
+    links: dict[str, str] = {path: package.get("resolved", path) for path, package in packages.items() if package.get("link")}
     installed: set[str] = {where for path, package in own.items() for key in ("dependencies", "optionalDependencies") for name in package.get(key, {}) if (where := installed_path(packages, path, name)) is not None}
     direct: set[str] = {links.get(path, path) for path in installed}
     found: list[str] = []
@@ -131,7 +154,7 @@ def failures(lockfile: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     """Check the lockfile named in ``argv``, printing each failure; return 1 if there are any, and 2 if it can't be checked."""
-    lockfile: dict[str, Any] = json.loads(Path(argv[0]).read_text())
+    lockfile: Lockfile = json.loads(Path(argv[0]).read_text())
     if not isinstance(lockfile.get("packages"), dict):
         sys.stderr.write(f"{argv[0]} has no packages table, so it's from npm 6 or older: run npm install with npm 7 or later to rewrite it\n")
         return 2
