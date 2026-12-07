@@ -63,6 +63,8 @@ They lock a copy of `pyproject.toml` and `uv.lock`, never the repo's own. To run
 
 The `python-licenses` hook (`run-python-licenses.sh`) reads each product dependency's license from the package installed in `.venv`, as SPDX IDs: its `License-Expression`, or failing that its `License` if that's made of licenses licensing.md allows, or failing that its license classifiers if each names one license (`MIT License`, but not `BSD License`, which doesn't say which BSD). It compares IDs, not words, so `FSL-1.1-MIT` and `BSD-4-Clause` fail, and it knows a direct dependency from a transitive one, so MPL-2.0 passes only as a transitive one.
 
+A repo that's never distributed, with `[tool.jetstream] distributed = false`, passes without its dependencies being checked ([licensing.md](../core/licensing.md#a-repo-thats-never-distributed)).
+
 A package whose metadata doesn't say clearly fails until someone reads its license file and records the license in jetstream's `python-licenses.toml`, with the version reviewed. Like every license exception, that's a change to jetstream, not to the repo. A recorded package fails again if a later version says clearly that it has another license.
 
 ## deptry's configuration

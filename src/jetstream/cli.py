@@ -8,7 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Final
 
-from jetstream import apt, new_repo, redirect, sync
+from jetstream import apt, distributed, new_repo, redirect, sync
 
 EXIT_OK: Final[int] = 0
 EXIT_DIFFERENT: Final[int] = 1  # check found differences
@@ -51,6 +51,7 @@ def run_sync(root: Path) -> int:
 def run_check(root: Path) -> int:
     """Fail, naming each difference, if the repo differs from what sync would write."""
     apt.read(root)  # raises SyncError if a name isn't a Debian package name
+    distributed.read(root)  # raises SyncError if [tool.jetstream] distributed is wrong
     found: list[str] = sync.check(root)
     if not found:
         return EXIT_OK

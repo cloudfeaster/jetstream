@@ -14,6 +14,9 @@ until a review of its license file records the license in jetstream's
 ``python-licenses.toml``; a recorded package that later says clearly that it
 has another license fails until it's reviewed again.
 
+A repo that's never distributed (``[tool.jetstream] distributed = false``)
+passes: under licensing.md, its product dependencies are development tools.
+
 The export lists every platform's dependencies. One that isn't installed is
 skipped if it has an environment marker, since it's for another platform, and
 fails if it hasn't, since the ``.venv`` is out of date.
@@ -34,12 +37,15 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from jetstream import npm_licenses
+from jetstream import distributed, npm_licenses
+from jetstream.sync import SyncError, subtable
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from email.message import Message
     from importlib.metadata import PackageMetadata
+
+    from jetstream.sync import TOMLTable, TOMLValue
 
 # The license classifiers that each name one license licensing.md allows. Any
 # other, such as "BSD License", which doesn't say which BSD, isn't clear.
@@ -123,9 +129,22 @@ def failures(
     return found
 
 
+NOT_DISTRIBUTED: Final[str] = "[tool.jetstream] distributed = false: the repo is never distributed, so its product dependencies count as development tools, and their licenses aren't checked (licensing.md)"
+
+
 def main(argv: list[str]) -> int:
-    """Check the export on standard input against the pyproject.toml named in ``argv``, printing each failure; return 1 if there are any."""
-    dependencies: list[str] = tomllib.loads(Path(argv[0]).read_text()).get("project", {}).get("dependencies", [])
+    """Check the export on standard input against the pyproject.toml named in ``argv``, printing each failure; return 1 if there are any, and 2 if pyproject.toml is wrong."""
+    config: TOMLTable = tomllib.loads(Path(argv[0]).read_text())
+    try:
+        is_distributed: bool = distributed.from_config(config)
+    except SyncError as e:
+        sys.stderr.write(f"{e}\n")
+        return 2
+    if not is_distributed:
+        sys.stdout.write(f"{NOT_DISTRIBUTED}\n")
+        return 0
+    listed: TOMLValue = subtable(config, "project").get("dependencies", [])
+    dependencies: list[str] = [dependency for dependency in listed if isinstance(dependency, str)] if isinstance(listed, list) else []
     found: list[str] = failures(dependencies, sys.stdin.read(), load_reviewed())
     for line in found:
         sys.stdout.write(f"{line}\n")
