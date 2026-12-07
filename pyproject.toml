@@ -32,12 +32,12 @@ core = [
 ]
 python = [
     "bandit==1.9.4",
-    "coverage==7.17.5",  # core's run-unit-tests.sh uses it when it's installed
+    "coverage==7.18.0",  # core's run-unit-tests.sh uses it when it's installed
     "deptry==0.25.1",
     "pip-audit==2.10.1",
     "pyscn==1.33.2",
     "ruff==0.17.6",
-    "ty==0.0.112",
+    "ty==0.0.114",
 ]
 website = []
 redirect = []
