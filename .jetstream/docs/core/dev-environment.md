@@ -16,10 +16,26 @@ source cfg4dev.sh
 1. runs `uv sync`, which builds `.venv` and installs the repo's dependencies, jetstream, and every tool jetstream pins, including the downloaded binaries, into `.venv/bin`;
 1. activates `.venv`, so the tools are on `PATH`;
 1. runs `jetstream sync`, and `uv sync` again if that changed `pyproject.toml`;
+1. on Debian or Ubuntu, says which of the repo's [system packages](#system-packages) aren't installed;
 1. runs `pre-commit install`, for the `pre-commit` git hook;
 1. sources `cfg4dev.local.sh`, if the repo has one, for the repo's own setup.
 
 If `uv sync` fails, it skips the rest; if another step fails, the rest still run. Either way, it returns 1. Run it again whenever you like; it only changes what's out of date. In VS Code, every new terminal runs it for you (`.vscode/terminal-init.sh`). CI doesn't use it: the `jetstream-lint.yaml` workflow runs `uv sync --locked` itself.
+
+## System packages
+
+A repo whose code or tests run a program that isn't a Python package, such as ExifTool, lists its Debian/Ubuntu package in `pyproject.toml`:
+
+```toml
+[tool.jetstream]
+apt-packages = ["libimage-exiftool-perl"]
+```
+
+The `jetstream-lint.yaml` workflow installs them with `apt-get`, before the hooks, so the tests that need them can run. On Debian or Ubuntu, `cfg4dev.sh` names any that aren't installed, with the command to install them, and returns 1. Elsewhere, install the program another way, such as with Homebrew on macOS.
+
+Each name must be a Debian package name, so `jetstream check` fails on anything else, and a name can't carry anything else to the shell that installs it. `jetstream apt-packages` prints the list.
+
+A program that isn't an apt package, such as a pinned release downloaded from its publisher, goes in `cfg4dev.local.sh`, the repo's own setup. CI doesn't run that.
 
 ## jetstream sync and jetstream check
 

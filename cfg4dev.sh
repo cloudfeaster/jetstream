@@ -67,6 +67,31 @@ if uv sync; then
         fi
     fi
 
+    # the apt packages the repo lists ([tool.jetstream] apt-packages), which
+    # CI installs: on Debian or Ubuntu, say which aren't installed here
+    if command -v dpkg-query > /dev/null; then
+        if _jetstream_packages="$(jetstream apt-packages)"; then
+            _jetstream_missing=""
+            # each is a Debian package name (jetstream checks), so splitting
+            # on whitespace is safe
+            # shellcheck disable=SC2086
+            for _jetstream_package in ${_jetstream_packages}; do
+                # shellcheck disable=SC2016
+                _jetstream_state="$(dpkg-query --show --showformat='${Status}' "${_jetstream_package}" 2> /dev/null || true)"
+                if [[ "${_jetstream_state}" != "install ok installed" ]]; then
+                    _jetstream_missing+=" ${_jetstream_package}"
+                fi
+            done
+            if [[ -n "${_jetstream_missing}" ]]; then
+                echo "*** cfg4dev.sh: [tool.jetstream] apt-packages lists packages that aren't installed: sudo apt-get install${_jetstream_missing}" >&2
+                _jetstream_status=1
+            fi
+        else
+            _jetstream_status=1
+        fi
+        unset _jetstream_packages _jetstream_missing _jetstream_package _jetstream_state
+    fi
+
     # the pre-commit hook
     pre-commit install || _jetstream_status=1
 

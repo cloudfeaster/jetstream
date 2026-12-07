@@ -1,4 +1,4 @@
-"""The ``jetstream`` command: ``sync``, ``check``, ``new-repo`` and ``build-redirect``."""
+"""The ``jetstream`` command: ``sync``, ``check``, ``new-repo``, ``build-redirect`` and ``apt-packages``."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Final
 
-from jetstream import new_repo, redirect, sync
+from jetstream import apt, new_repo, redirect, sync
 
 EXIT_OK: Final[int] = 0
 EXIT_DIFFERENT: Final[int] = 1  # check found differences
@@ -19,6 +19,7 @@ COMMANDS: Final[dict[str, str]] = {
     "check": "fail if anything differs from what sync would write",
     "new-repo": "create a new repo's first pyproject.toml, then sync",
     "build-redirect": "write a redirect site's pages (redirect pack) into a folder",
+    "apt-packages": "print the apt packages [tool.jetstream] apt-packages lists, one per line",
 }
 
 
@@ -49,6 +50,7 @@ def run_sync(root: Path) -> int:
 
 def run_check(root: Path) -> int:
     """Fail, naming each difference, if the repo differs from what sync would write."""
+    apt.read(root)  # raises SyncError if a name isn't a Debian package name
     found: list[str] = sync.check(root)
     if not found:
         return EXIT_OK
@@ -94,6 +96,13 @@ def run_build_redirect(root: Path, out: Path) -> int:
     return EXIT_OK
 
 
+def run_apt_packages(root: Path) -> int:
+    """Print the apt packages the repo lists, one per line, for jetstream-lint.yaml and cfg4dev.sh to install or check."""
+    for name in apt.read(root):
+        sys.stdout.write(f"{name}\n")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the ``jetstream`` command and return its exit status."""
     args: argparse.Namespace = build_parser().parse_args(argv)
@@ -103,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_new_repo(root, args)
         if args.command == "build-redirect":
             return run_build_redirect(root, args.out)
+        if args.command == "apt-packages":
+            return run_apt_packages(root)
         return run_sync(root) if args.command == "sync" else run_check(root)
     except (sync.SyncError, new_repo.NewRepoError) as e:
         sys.stderr.write(f"*** jetstream: {e}\n")
