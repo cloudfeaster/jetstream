@@ -144,3 +144,22 @@ def test_main_reads_the_export_and_the_installed_packages(tmp_path: Path, monkey
     monkeypatch.setattr("sys.stdin", io.StringIO(HEADER + export))
     assert python_licenses.main([str(pyproject)]) == status
     assert output in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("jetstream", "status", "out", "err"),
+    [
+        pytest.param("distributed = false", 0, python_licenses.NOT_DISTRIBUTED, "", id="not-distributed-passes"),
+        pytest.param("distributed = true", 1, "GPL-3.0-or-later isn't allowed", "", id="distributed-is-checked"),
+        pytest.param('distributed = "no"', 2, "", "must be true or false", id="a-wrong-value"),
+    ],
+)
+def test_main_passes_a_repo_thats_never_distributed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], jetstream: str, status: int, out: str, err: str) -> None:
+    """A repo with ``distributed = false`` passes, saying why, even with a dependency that would fail; a wrong value is an error."""
+    pyproject: Path = tmp_path / "pyproject.toml"
+    pyproject.write_text(f'[project]\nname = "a"\ndependencies = ["yamllint==1.38.0"]\n\n[tool.jetstream]\npacks = ["core", "python"]\n{jetstream}\n')
+    monkeypatch.setattr("sys.stdin", io.StringIO(HEADER + "yamllint==1.38.0\n"))
+    assert python_licenses.main([str(pyproject)]) == status
+    out_and_err: tuple[str, str] = capsys.readouterr()
+    assert out in out_and_err[0]
+    assert err in out_and_err[1]

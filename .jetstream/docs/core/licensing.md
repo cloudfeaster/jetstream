@@ -29,6 +29,21 @@ Running such a tool on a repo's code doesn't change that code's license. An AGPL
 
 jetstream's tools are development tools in this sense, because jetstream installs them without distributing them: see [How jetstream is distributed](https://github.com/cloudfeaster/jetstream#how-jetstream-is-distributed). jetstream's own tests check that every tool it installs, and anything bundled inside one, has a license this section allows, so a repo doesn't check them.
 
+## A repo that's never distributed
+
+Some repos are never distributed: a research tool that only ever runs on its owner's machine, say. Nothing of it reaches anyone else, so its product dependencies are used the way development tools are, and the same rules apply to them as to [development tools](#development-tools): any open-source license, as long as nothing Cloudfeaster distributes includes them and each comes from its own publisher.
+
+Such a repo says so in `pyproject.toml`:
+
+```toml
+[tool.jetstream]
+distributed = false
+```
+
+The product license checks then pass, saying why. Everything else still runs, the vulnerability scans included. The default is `true`, so a repo is checked unless it says otherwise, and a repo with the website or redirect pack can't say `false`, because a site is published. Its README says it's for its owner's use only, so a reader knows.
+
+Before the repo is published, sold, open-sourced or given to anyone, it sets `distributed = true`, or removes the line, and every product dependency must then pass. Publishing still needs a licensing review first ([Publishing](#publishing)).
+
 ## Publishing
 
 Publishing anything that contains a third-party tool, such as a built wheel, a release archive or a container image, makes Cloudfeaster that tool's distributor. So it needs a licensing review first, whatever the tool's license.
