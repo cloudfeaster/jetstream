@@ -118,3 +118,37 @@ def test_terminal_init_says_whether_setup_worked(tmp_path: Path, status: int, ou
         text=True,
     )
     assert (done.stdout, done.stderr) == (out, err)
+
+
+# jetstream, printing the repo's apt packages; dpkg-query, saying which of them are installed
+JETSTREAM_APT: Final[str] = '[[ "$1" != apt-packages ]] || { [[ -z "${APT_FAILS:-}" ]] || exit 2; printf "%s\\n" ${APT_PACKAGES:-}; }'
+DPKG_QUERY: Final[str] = 'for name in ${INSTALLED:-}; do [[ "${!#}" == "${name}" ]] && { printf "install ok installed"; exit 0; }; done; exit 1'
+
+
+@pytest.mark.parametrize(
+    ("packages", "installed", "apt_fails", "status", "message"),
+    [
+        pytest.param("", "", False, 0, None, id="none-listed"),
+        pytest.param("libimage-exiftool-perl libgl1", "libgl1 libimage-exiftool-perl", False, 0, None, id="all-installed"),
+        pytest.param("libimage-exiftool-perl libgl1", "libgl1", False, 1, "sudo apt-get install libimage-exiftool-perl\n", id="one-missing"),
+        pytest.param("libimage-exiftool-perl libgl1", "", False, 1, "sudo apt-get install libimage-exiftool-perl libgl1\n", id="all-missing"),
+        pytest.param("", "", True, 1, None, id="a-bad-list"),
+    ],
+)
+def test_cfg4dev_says_which_apt_packages_are_missing(tmp_path: Path, packages: str, installed: str, status: int, message: str | None, *, apt_fails: bool) -> None:
+    """On Debian or Ubuntu, a package the repo lists that isn't installed is named, with the command to install it, and the status is 1."""
+    repo: Path = make_repo(tmp_path, [])
+    env: dict[str, str] = make_env(tmp_path, {"jetstream": JETSTREAM_APT, "dpkg-query": DPKG_QUERY}) | {"APT_PACKAGES": packages, "INSTALLED": installed}
+    if apt_fails:
+        env["APT_FAILS"] = "1"
+    done: subprocess.CompletedProcess[str] = subprocess.run(  # noqa: S603 (only the test's own arguments)
+        ["bash", "-c", f'source {CFG4DEV}; echo "$?"'],  # noqa: S607 (bash, wherever it is)
+        cwd=repo,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert done.stdout.splitlines()[-1] == str(status)
+    lines: list[str] = [line for line in done.stderr.splitlines(keepends=True) if "apt-packages lists" in line]
+    assert lines == ([f"*** cfg4dev.sh: [tool.jetstream] apt-packages lists packages that aren't installed: {message}"] if message else [])

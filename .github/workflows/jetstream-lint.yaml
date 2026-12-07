@@ -50,6 +50,20 @@ jobs:
       - name: jetstream check
         run: uv run --no-sync jetstream check
 
+      # Programs the repo's code or tests run that aren't Python packages,
+      # such as ExifTool: the repo lists them in [tool.jetstream]
+      # apt-packages (dev-environment.md). jetstream check has made sure each
+      # is a Debian package name, so the list can't carry anything else to
+      # the shell.
+      - name: Install the repo's apt packages
+        run: |
+          packages="$(uv run --no-sync jetstream apt-packages)"
+          if [[ -n "${packages}" ]]; then
+              mapfile -t names <<< "${packages}"
+              sudo apt-get update
+              sudo apt-get install --yes --no-install-recommends "${names[@]}"
+          fi
+
       # The website pack's hooks need Node and the site's npm packages; its
       # .nvmrc says which Node. (jetstream itself has an .nvmrc, for its
       # tests of the website pack's scripts, but no npm packages.)
