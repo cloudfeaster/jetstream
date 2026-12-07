@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.3.0](https://github.com/cloudfeaster/jetstream/compare/v1.2.0...v1.3.0) (2026-12-07)
+
+
+### Features
+
+* a dated exception to the coverage floor ([#205](https://github.com/cloudfeaster/jetstream/issues/205)) ([965efed](https://github.com/cloudfeaster/jetstream/commit/965efedd892b60daf04a8e22d2f863c8d31e74e9)), closes [#200](https://github.com/cloudfeaster/jetstream/issues/200)
+* install the apt packages a repo lists, in jetstream lint ([#203](https://github.com/cloudfeaster/jetstream/issues/203)) ([38481fc](https://github.com/cloudfeaster/jetstream/commit/38481fc255ee69acbd2f114e086617ec4075cc53)), closes [#199](https://github.com/cloudfeaster/jetstream/issues/199)
+* let a repo that's never distributed skip the product license check ([#204](https://github.com/cloudfeaster/jetstream/issues/204)) ([28e58af](https://github.com/cloudfeaster/jetstream/commit/28e58af1c74a778b23e078e49d52496a9f5b55bf)), closes [#201](https://github.com/cloudfeaster/jetstream/issues/201)
+
+
+### Bug Fixes
+
+* review CVE-2026-144291 ([#197](https://github.com/cloudfeaster/jetstream/issues/197)) ([c21ab83](https://github.com/cloudfeaster/jetstream/commit/c21ab839d85e60aa77acab3b106b64d773f2d1ba))
+
+
+### Documentation
+
+* use the new hero logo in the README ([#195](https://github.com/cloudfeaster/jetstream/issues/195)) ([8a17ee9](https://github.com/cloudfeaster/jetstream/commit/8a17ee91aced80ee394afa20946b99f21f197cd1))
+
 ## [1.2.0](https://github.com/cloudfeaster/jetstream/compare/v1.1.0...v1.2.0) (2026-12-05)
 
 
