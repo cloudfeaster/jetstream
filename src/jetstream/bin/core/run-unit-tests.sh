@@ -6,7 +6,8 @@
 #
 # When coverage is installed (the python pack installs it), the tests run
 # under coverage, and coverage report then fails below the repo's
-# [tool.coverage.report] fail_under.
+# [tool.coverage.report] fail_under, or below the floor a dated exception in
+# [tool.jetstream.coverage] lowers it to, until it expires (python.md).
 
 set -euo pipefail
 
@@ -25,8 +26,11 @@ cd "${toplevel}"
 NO_TESTS_COLLECTED=5
 
 pytest=(pytest)
+floor=""
 if [[ -x "${here}/coverage" ]]; then
     pytest=(coverage run -m pytest)
+    # the lowered floor, if the repo has an exception; fails if it has expired
+    floor="$("${here}/python" -m jetstream.coverage_floor)" || exit $?
 fi
 
 status=0
@@ -37,4 +41,4 @@ fi
 if [[ "${status}" -ne 0 || "${pytest[0]}" != coverage ]]; then
     exit "${status}"
 fi
-coverage report
+coverage report ${floor:+"--fail-under=${floor}"}

@@ -4,6 +4,7 @@ The scripts are run from this .venv/bin, with a PATH that doesn't include it,
 to check that each one finds the tools installed next to it.
 """
 
+import datetime as dt
 import functools
 import json
 import os
@@ -1507,6 +1508,36 @@ def test_unit_tests_fail_below_the_coverage_floor(repo: Path, run: Run) -> None:
     assert "1 passed" in result.stdout
     assert "b.py" in result.stdout
     assert "fail-under=80" in result.stdout
+
+
+UNDER_COVERED: Final[dict[str, str]] = {
+    "a.py": COVERED_MODULE,
+    "b.py": "def untested(x):\n" + "".join(f"    x = x + {i}\n" for i in range(10)) + "    return x\n",
+    "tests/test_a.py": COVERED_MODULE_TEST,
+}
+
+
+def coverage_exception(days: int) -> str:
+    """Return a ``[tool.jetstream.coverage]`` table lowering the floor to 10%, expiring ``days`` from today."""
+    expires: dt.date = dt.datetime.now(tz=dt.UTC).date() + dt.timedelta(days=days)
+    return f'\n[tool.jetstream.coverage]\nfail-under = 10\nexpires = {expires}\nreason = "tests being added"\n'
+
+
+def test_unit_tests_pass_above_a_lowered_floor(repo: Path, run: Run) -> None:
+    """An exception in [tool.jetstream.coverage] lowers the floor until it expires, and the hook says so."""
+    add(repo, {"pyproject.toml": COVERAGE_PYPROJECT + coverage_exception(30), **UNDER_COVERED})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-unit-tests.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "lowers the coverage floor to 10% until" in result.stderr
+    assert "tests being added" in result.stderr
+
+
+def test_unit_tests_fail_once_the_lowered_floor_expires(repo: Path, run: Run) -> None:
+    """Once the exception has expired, the hook fails, saying so, whatever the coverage."""
+    add(repo, {"pyproject.toml": COVERAGE_PYPROJECT + coverage_exception(-1), **UNDER_COVERED})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-unit-tests.sh")
+    assert result.returncode == 1
+    assert "[tool.jetstream.coverage] expired on" in result.stderr
 
 
 def test_unit_tests_run_plain_pytest_without_coverage(repo: Path, run: Run, tmp_path: Path) -> None:

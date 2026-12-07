@@ -14,6 +14,17 @@ The python pack is for a repo whose own code is Python. It adds these hooks to c
 
 The pack also installs coverage, and core's `unit-tests` hook then runs the tests under it: the hook fails if coverage is below 80% (branch coverage, of every `*.py` file except those in a `tests/` folder, so a file no test imports counts as 0%). `.coverage` is left behind, so `coverage html` shows what's missed.
 
+A repo that can't reach 80% yet, such as one that has just adopted jetstream, can lower the floor for a while, with a dated exception:
+
+```toml
+[tool.jetstream.coverage]
+fail-under = 50
+expires = 2027-03-31
+reason = "adopted jetstream at 51%; tests being added"
+```
+
+The hook then says the floor is lowered, until when and why. Once `expires` has passed, it fails until coverage reaches 80%, or the exception is renewed in a pull request that says why. The exception can only lower the floor, `expires` can be at most 183 days away, and every key is needed: `jetstream check` fails otherwise.
+
 `jetstream lint` also builds the sdist and wheel (`uv build`) on every pull request and push to `main`, to prove they still build, so a pull request that breaks the build can't merge. It keeps nothing: publishing a wheel needs a licensing review first ([licensing.md](../core/licensing.md)).
 
 None of the hooks changes a file. To fix what ruff reports:
