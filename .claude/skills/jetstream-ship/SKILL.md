@@ -59,11 +59,10 @@ gh pr merge <number> --squash --delete-branch
 
 Squash, so `main` has one commit per pull request.
 
-## 6. Clean up the local branch
+## 6. Update main
+
+`--delete-branch` has already deleted the local branch as well as GitHub's, and switched to `main` if you were on it, but it doesn't pull:
 
 ```bash
 git switch main && git pull
-git branch -D <branch-name>
 ```
-
-`-D` is needed because a squash merge makes a new commit on `main`, so git doesn't see the branch as merged.
