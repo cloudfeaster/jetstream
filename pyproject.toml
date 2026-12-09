@@ -35,9 +35,9 @@ python = [
     "coverage==7.18.0",  # core's run-unit-tests.sh uses it when it's installed
     "deptry==0.25.1",
     "pip-audit==2.10.1",
-    "pyscn==1.33.2",
+    "pyscn==1.33.4",
     "ruff==0.17.6",
-    "ty==0.0.115",
+    "ty==1.0.0",
 ]
 website = []
 redirect = []
