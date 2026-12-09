@@ -34,9 +34,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          # No Actions cache: uv's would hold the built jetstream wheel, and
-          # jetstream wheels are never kept anywhere but the machine that
-          # built them.
+          # No Actions cache, as in jetstream-lint.yaml: jetstream wheels are
+          # never kept anywhere but the machine that built them.
           enable-cache: false
 
       - name: Install jetstream's dev environment

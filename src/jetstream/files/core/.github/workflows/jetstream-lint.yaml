@@ -36,50 +36,16 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        id: uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          # Not setup-uv's own cache: it would hold the built jetstream
-          # wheel, with the tool binaries in it, and jetstream wheels are
-          # never kept anywhere but the machine that built them (jetstream's
-          # README, "How jetstream is distributed"). The steps below cache
-          # only what uv downloaded.
+          # No Actions cache: uv's cache would hold the built jetstream wheel,
+          # with the tool binaries in it, and jetstream wheels are never kept
+          # anywhere but the machine that built them (jetstream's README, "How
+          # jetstream is distributed").
           enable-cache: false
-
-      - name: Restore uv's downloads
-        id: uv-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.cache/uv
-          key: jetstream-uv-${{ runner.os }}-${{ runner.arch }}-${{ steps.uv.outputs.uv-version }}-${{ hashFiles('uv.lock') }}
 
       - name: Install jetstream and its tools
         run: uv sync --locked
-
-      # Keeps the rule above: sdists-v* is where uv keeps every wheel it
-      # builds, and the prune then removes their unpacked copies. (Not `uv
-      # cache clean cloudfeaster-jetstream`, which misses an editable
-      # install's wheel, such as jetstream's own.) If uv ever moves them, the
-      # check fails and nothing is saved.
-      - name: Remove every built wheel from uv's downloads
-        if: ${{ steps.uv-cache.outputs.cache-hit != 'true' }}
-        run: |
-          cache="${HOME}/.cache/uv"
-          rm -rf "${cache}"/sdists-v*
-          uv cache prune
-          found="$(find "${cache}" -iname 'cloudfeaster_jetstream*')"
-          if [[ -n "${found}" ]]; then
-              echo "*** uv's cache still holds a jetstream wheel, so it can't be saved:" >&2
-              echo "${found}" >&2
-              exit 1
-          fi
-
-      - name: Save uv's downloads
-        if: ${{ steps.uv-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.cache/uv
-          key: ${{ steps.uv-cache.outputs.cache-primary-key }}
 
       - name: jetstream check
         run: uv run --no-sync jetstream check
