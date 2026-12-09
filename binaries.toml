@@ -62,16 +62,16 @@ macosx_11_0_arm64 = { platform = "darwin_arm64", sha256 = "b40ab0ae55c505963e365
 [trivy]
 repo = "aquasecurity/trivy"
 license = "Apache-2.0"
-version = "0.76.2"
+version = "0.77.0"
 tag = "v{version}"
 asset = "trivy_{version}_{platform}.tar.gz"
 member = "trivy"
 checksums = "trivy_{version}_checksums.txt"
 
 [trivy.platforms]
-linux_x86_64 = { platform = "Linux-64bit", sha256 = "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf" }
-linux_aarch64 = { platform = "Linux-ARM64", sha256 = "ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3" }
-macosx_11_0_arm64 = { platform = "macOS-ARM64", sha256 = "ae7ea358326960406b703c77b2ac490190797d80b306b5b50c2a27221da0a5b8" }
+linux_x86_64 = { platform = "Linux-64bit", sha256 = "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6" }
+linux_aarch64 = { platform = "Linux-ARM64", sha256 = "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595" }
+macosx_11_0_arm64 = { platform = "macOS-ARM64", sha256 = "83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5" }
 
 [jq]
 repo = "jqlang/jq"
