@@ -309,6 +309,52 @@ def test_jetstream_lint_builds_each_pack(pack: str, marker: str, steps: list[str
             assert "pull_request" not in workflow[True], path  # yaml reads on: as True
 
 
+def lint_steps() -> dict[str, dict[str, Any]]:
+    """Return jetstream-lint.yaml's steps, by name."""
+    lint: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".github/workflows/jetstream-lint.yaml"].content)
+    return {step["name"]: step for step in lint["jobs"]["lint"]["steps"]}
+
+
+@pytest.mark.parametrize(
+    ("left", "code"),
+    [
+        ("archive-v0/abc/numpy-1.0.dist-info", 0),
+        ("archive-v0/abc/cloudfeaster_jetstream-1.0.0.dist-info", 1),
+        ("built-v1/cloudfeaster_jetstream-1.0.0-py3-none-linux_x86_64.whl", 1),
+    ],
+)
+def test_jetstream_lint_never_caches_a_jetstream_wheel(tmp_path: Path, left: str, code: int) -> None:
+    """Before uv's cache is saved, every built wheel is removed, and the step fails if a jetstream wheel is left."""
+    uv: Path = tmp_path / "bin" / "uv"
+    uv.parent.mkdir()
+    uv.write_text("#!/bin/sh\n")  # prunes nothing
+    uv.chmod(0o755)
+    cache: Path = tmp_path / ".cache" / "uv"
+    for path in (left, "sdists-v11/git/a/cloudfeaster_jetstream-1.0.0-py3-none-linux_x86_64.whl"):
+        (cache / path).mkdir(parents=True)
+    script: str = lint_steps()["Remove every built wheel from uv's downloads"]["run"]
+    env: dict[str, str] = os.environ | {"PATH": f"{uv.parent}:{os.environ['PATH']}", "HOME": str(tmp_path)}
+    assert subprocess.run(["bash", "-e", "-c", script], env=env, check=False).returncode == code  # noqa: S603, S607 (the workflow's own script)
+    assert not (cache / "sdists-v11").exists()
+
+
+def test_jetstream_lint_removes_built_wheels_before_saving() -> None:
+    """The step that removes built wheels runs whenever uv's cache is saved, and before it."""
+    steps: dict[str, dict[str, Any]] = lint_steps()
+    names: list[str] = list(steps)
+    remove: str = "Remove every built wheel from uv's downloads"
+    save: str = "Save uv's downloads"
+    assert names.index(save) == names.index(remove) + 1
+    assert steps[remove]["if"] == steps[save]["if"]
+
+
+def test_only_jetstream_lint_uses_a_cache() -> None:
+    """No other workflow restores a cache, so the nightly SCA scans with the latest trivy DB."""
+    for path, file in sync.expected(("core", "python", "website")).files.items():
+        if path.startswith(".github/workflows/") and path != ".github/workflows/jetstream-lint.yaml":
+            assert b"actions/cache" not in file.content, path
+
+
 # --- sync, then check
 
 
