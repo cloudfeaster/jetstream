@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0](https://github.com/cloudfeaster/jetstream/compare/v1.3.0...v1.4.0) (2026-12-10)
+
+
+### Features
+
+* give major dependency updates their own pull requests ([#222](https://github.com/cloudfeaster/jetstream/issues/222)) ([a7d24d1](https://github.com/cloudfeaster/jetstream/commit/a7d24d1b87a75e6316de93fdd2a9df64cb379005))
+
+
+### Bug Fixes
+
+* jetstream-ship's clean-up step no longer deletes a branch gh already deleted ([#208](https://github.com/cloudfeaster/jetstream/issues/208)) ([21ee862](https://github.com/cloudfeaster/jetstream/commit/21ee862f81e5db610bfe561faad1963656850272))
+
+
+### Performance Improvements
+
+* make jetstream lint's setup faster ([#219](https://github.com/cloudfeaster/jetstream/issues/219)) ([e6f44bc](https://github.com/cloudfeaster/jetstream/commit/e6f44bce4574e891c91833122bd5e20bc9fdd10b))
+* run the integration tests in parallel with pytest-xdist ([#221](https://github.com/cloudfeaster/jetstream/issues/221)) ([edc82c4](https://github.com/cloudfeaster/jetstream/commit/edc82c4c7150de66113a945003c0fe0cddb0acd0))
+
+
+### Documentation
+
+* say how to drop a transitive dependency in python.md ([#220](https://github.com/cloudfeaster/jetstream/issues/220)) ([746fc3d](https://github.com/cloudfeaster/jetstream/commit/746fc3d23dc157d86fbbeaced10723a8d16f9588))
+
 ## [1.3.0](https://github.com/cloudfeaster/jetstream/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 
