@@ -17,5 +17,8 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"

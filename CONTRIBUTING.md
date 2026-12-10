@@ -57,7 +57,7 @@ In `lighthouse/`, `overrides` replaces Sentry's CLI (`sentry`), which Lighthouse
 
 ## Keeping the actions current
 
-Dependabot updates the actions in the workflows jetstream ships (`src/jetstream/files/<pack>/.github/workflows/` and `src/jetstream/parts/core/nightly-sca.yaml`) and in `.github/workflows/`, in one pull request, so the sources and the copies `jetstream sync` writes stay the same. Its entry, in jetstream's own pack, names each folder; a test fails if one is missing. Other repos get updates only for their own workflows (`parts/actions/`).
+Dependabot updates the actions in the workflows jetstream ships (`src/jetstream/files/<pack>/.github/workflows/` and `src/jetstream/parts/core/nightly-sca.yaml`) and in `.github/workflows/`, changing every folder in the same pull request (one for the minor and patch upgrades, and one for each action's major upgrade), so the sources and the copies `jetstream sync` writes stay the same. Its entry, in jetstream's own pack, names each folder; a test fails if one is missing. Other repos get updates only for their own workflows (`parts/actions/`).
 
 ## Keeping a new website's versions current
 

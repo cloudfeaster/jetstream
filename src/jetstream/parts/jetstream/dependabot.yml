@@ -28,6 +28,16 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
+      major-updates:  # one PR for each action across the directories, not one in each: jetstream check fails unless they match
+        applies-to: version-updates
+        group-by: dependency-name
+        update-types:
+          - "major"
         patterns:
           - "*"
 
@@ -44,6 +54,9 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"
 
@@ -60,6 +73,9 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"
 
@@ -76,5 +92,8 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"

@@ -134,6 +134,20 @@ def test_jetstreams_dependabot_covers_every_folder_with_actions() -> None:
     assert directories == {f"/{path.parent.relative_to(ROOT)}" for path in workflows} | {"/.github/workflows"}
 
 
+@pytest.mark.parametrize("pack", ["website", sync.ACTIONS_PACK, sync.SELF_PACK])
+def test_dependabot_leaves_major_updates_out_of_the_version_group(pack: str) -> None:
+    """Each ecosystem groups its security updates, and its minor and patch ones; major ones are in no group, except to keep several directories in one pull request."""
+    dependabot: dict[str, Any] = yaml.safe_load(sync.expected(("core", pack)).files[".github/dependabot.yml"].content)
+    security: dict[str, Any] = {"applies-to": "security-updates", "patterns": ["*"]}
+    minor: dict[str, Any] = {"applies-to": "version-updates", "update-types": ["minor", "patch"], "patterns": ["*"]}
+    major: dict[str, Any] = {"applies-to": "version-updates", "group-by": "dependency-name", "update-types": ["major"], "patterns": ["*"]}
+    for update in dependabot["updates"]:
+        groups: dict[str, Any] = {"security-updates": security, "version-updates": minor}
+        if "directories" in update:
+            groups["major-updates"] = major
+        assert update["groups"] == groups
+
+
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
