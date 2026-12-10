@@ -85,6 +85,7 @@ jetstream sets no deptry keys, so the repo sets `[tool.deptry]` itself when its 
 - **Product dependencies** go in `[project] dependencies`, each pinned exactly (`"foo==1.2.3"`), with a comment saying what it's for. Dependabot then proposes every upgrade as a pull request, and `uv.lock` changes only when one merges.
 - **Development tools** go in `[dependency-groups] dev`, next to jetstream itself (`cloudfeaster-jetstream[core,python]`), and are pinned exactly too. A tool jetstream already installs isn't added again: it's already in `.venv/bin`.
 - **A transitive dependency** that must be newer than what's locked, for a vulnerability fix, gets a `[tool.uv] constraint-dependencies` floor, not a dependency of its own (see [pip-audit's exceptions](#pip-audits-exceptions) and [Pruning `[tool.uv]`](#pruning-tooluv)).
+- **A transitive dependency that must not be installed**, such as a CPU package that clashes with its GPU build, goes in `[tool.uv] exclude-dependencies`, with a comment saying why. An `override-dependencies` entry with a marker that never matches looks like it does the same, but uv still exports it, without hashes, and the `pip-audit` hook fails.
 - `[tool.uv] exclude-newer` keeps every new release out for 7 days, so a compromised one is usually pulled before it's locked. To let one package in sooner, add an `exclude-newer-package` override, which its prune workflow removes once it's redundant.
 
 deptry checks that the code imports every product dependency and no dev dependency.
