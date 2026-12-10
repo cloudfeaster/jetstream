@@ -2,8 +2,9 @@
 # Written by `jetstream sync` from the packs in [tool.jetstream]; don't edit.
 #
 # Each ecosystem is checked daily, waits 7 days after a release before
-# proposing it, and groups its updates into one security PR and one version
-# PR. jetstream itself is updated by jetstream-update.yaml, which also runs
+# proposing it, and groups its updates into one security PR and one PR of minor
+# and patch versions. A major version is in no group, so it gets a PR of its
+# own. jetstream itself is updated by jetstream-update.yaml, which also runs
 # jetstream sync.
 version: 2
 updates:
@@ -22,5 +23,8 @@ updates:
           - "*"
       version-updates:
         applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
         patterns:
           - "*"

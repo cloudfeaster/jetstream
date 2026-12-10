@@ -66,6 +66,14 @@ In Claude Code, `/jetstream-new-feature` does steps 1 to 3 and `/jetstream-ship`
     git switch main && git pull
     ```
 
+## Dependency updates
+
+Dependabot checks each ecosystem (uv, npm, GitHub Actions) daily, and proposes a version once it's 7 days old. For each ecosystem, it opens:
+
+- **one pull request for all the minor and patch upgrades**, which can usually merge once `jetstream lint` passes;
+- **one pull request for each major upgrade**, so a breaking one doesn't hold back the rest. Read its release notes before merging it: the upgrade may break something `jetstream lint` can't see;
+- **one pull request for all the security updates**, whatever their size, with no 7-day wait.
+
 ## Taking a jetstream release
 
 When jetstream releases, the `jetstream-update.yaml` workflow opens a pull request, `build(deps): update jetstream from vA to vB`, by the next morning. It changes the tag in `pyproject.toml`, the lock in `uv.lock`, and every file `jetstream sync` changes, in one commit ([jetstream-update.md](jetstream-update.md)). A repo takes a whole release or none of it, so the new tools can't merge with the old configuration.
