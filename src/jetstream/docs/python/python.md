@@ -111,6 +111,7 @@ Conventions:
 - **Shared fixtures** go in a `conftest.py`, at the root or in the `tests/` folder that uses them.
 - **Build test files from data**, not long string literals: write a `dict` with `yaml.dump()` or `json.dumps()`, so a case can change one value. A test of a parse error is the exception.
 - **A test that's slow or needs the network**, such as one that runs a real subprocess, is marked `@pytest.mark.integration` ([dev-environment.md](../core/dev-environment.md#the-checks)), or `pytestmark = pytest.mark.integration` for a whole module. The `unit-tests` hook leaves them out, so they don't count towards coverage.
+- **Integration tests run in parallel**, in several processes, so each one uses its own files (`tmp_path`), not a shared path, and anything one downloads into a shared place, such as a model in the home folder, must be safe to download from several workers at once. A session or module fixture runs once in each worker that needs it.
 
 ## Validating config with JSON Schema
 
