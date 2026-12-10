@@ -1458,7 +1458,7 @@ def test_unit_tests_fail_a_failing_test_but_skip_integration_tests(repo: Path, r
 
 
 def test_integration_tests_run_only_the_integration_tests(repo: Path, run: Run) -> None:
-    """run-integration-tests.sh runs the tests marked integration, and only those."""
+    """run-integration-tests.sh runs the tests marked integration, and only those, in pytest-xdist workers."""
     add(
         repo,
         {
@@ -1468,7 +1468,8 @@ def test_integration_tests_run_only_the_integration_tests(repo: Path, run: Run) 
     )
     result: subprocess.CompletedProcess[str] = run(repo, "run-integration-tests.sh")
     assert result.returncode == 1
-    assert "1 failed, 1 deselected" in result.stdout
+    assert re.search(r"^created: (\d+)/\1 workers?$", result.stdout, re.MULTILINE), result.stdout
+    assert re.search(r"^=+ 1 failed in ", result.stdout, re.MULTILINE), result.stdout
 
 
 def test_integration_tests_pass_when_there_are_none(repo: Path, run: Run) -> None:

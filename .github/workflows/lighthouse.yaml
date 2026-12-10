@@ -58,4 +58,8 @@ jobs:
       - name: Integration tests, with Lighthouse's
         env:
           JETSTREAM_LIGHTHOUSE: "1"
+          # One at a time: Lighthouse's performance scores need the CPU to
+          # themselves, its tests share the copy installed in .venv, and no
+          # hook has downloaded trivy's vulnerability DB first.
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "1"
         run: uv run --no-sync run-integration-tests.sh
