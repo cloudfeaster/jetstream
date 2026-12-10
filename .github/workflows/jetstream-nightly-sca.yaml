@@ -40,6 +40,7 @@ jobs:
       - name: Install jetstream and its tools
         run: uv sync --locked
 
+      # No cache of trivy's DB, unlike in jetstream-lint.yaml, so it's the latest.
       - name: trivy
         if: ${{ !cancelled() }}
         run: uv run --no-sync run-trivy.sh

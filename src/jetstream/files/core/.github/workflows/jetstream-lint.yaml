@@ -55,14 +55,42 @@ jobs:
       # apt-packages (dev-environment.md). jetstream check has made sure each
       # is a Debian package name, so the list can't carry anything else to
       # the shell.
-      - name: Install the repo's apt packages
+      - name: List the repo's apt packages
+        id: apt
         run: |
           packages="$(uv run --no-sync jetstream apt-packages)"
-          if [[ -n "${packages}" ]]; then
-              mapfile -t names <<< "${packages}"
+          hash="$(sha256sum <<< "${packages}")"
+          {
+              echo "packages=${packages//$'\n'/ }"
+              echo "key=jetstream-apt-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-${hash%% *}"
+          } >> "${GITHUB_OUTPUT}"
+
+      # The runner image is in the key because its package lists say which
+      # versions to install.
+      - name: Cache the repo's apt packages
+        if: ${{ steps.apt.outputs.packages != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/jetstream-apt
+          key: ${{ steps.apt.outputs.key }}
+
+      # The image's package lists are usually recent enough, so they're only
+      # updated if the install fails, such as when a version in them is gone.
+      - name: Install the repo's apt packages
+        if: ${{ steps.apt.outputs.packages != '' }}
+        env:
+          PACKAGES: ${{ steps.apt.outputs.packages }}
+        run: |
+          read -ra names <<< "${PACKAGES}"
+          cached="${HOME}/.cache/jetstream-apt"
+          mkdir -p "${cached}"
+          sudo find "${cached}" -name '*.deb' -exec cp -t /var/cache/apt/archives {} +
+          install=(sudo apt-get install --yes --no-install-recommends -o APT::Keep-Downloaded-Packages=true "${names[@]}")
+          if ! "${install[@]}"; then
               sudo apt-get update
-              sudo apt-get install --yes --no-install-recommends "${names[@]}"
+              "${install[@]}"
           fi
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t "${cached}" {} +
 
       # The website pack's hooks need Node and the site's npm packages; its
       # .nvmrc says which Node. (jetstream itself has an .nvmrc, for its
@@ -78,11 +106,44 @@ jobs:
         if: ${{ hashFiles('.nvmrc') != '' && hashFiles('package-lock.json') != '' }}
         run: npm ci
 
+      # For the trivy hook. The key is when the DB was published, so the
+      # newest is restored; trivy itself replaces one that's out of date
+      # (about a day old), and that one is then saved. The nightly SCA
+      # workflow doesn't use this cache: it always downloads the latest.
+      - name: Restore trivy's vulnerability DB
+        id: trivy-db
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: jetstream-trivy-db-
+          restore-keys: jetstream-trivy-db-
+
       - name: pre-commit hooks
         env:
           # CI's checkout of main is a branch, but no one is committing to it
           SKIP: no-commit-to-branch
         run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
+
+      - name: Check for a new trivy vulnerability DB
+        id: new-trivy-db
+        if: ${{ !cancelled() }}
+        env:
+          RESTORED: ${{ steps.trivy-db.outputs.cache-matched-key }}
+        run: |
+          metadata="${HOME}/.cache/trivy/db/metadata.json"
+          if [[ -f "${metadata}" ]]; then
+              key="jetstream-trivy-db-$(jq --raw-output .UpdatedAt "${metadata}")"
+              if [[ "${key}" != "${RESTORED}" ]]; then
+                  echo "key=${key}" >> "${GITHUB_OUTPUT}"
+              fi
+          fi
+
+      - name: Save trivy's vulnerability DB
+        if: ${{ !cancelled() && steps.new-trivy-db.outputs.key != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: ${{ steps.new-trivy-db.outputs.key }}
 
       - name: integration tests
         if: ${{ !cancelled() }}

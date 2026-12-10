@@ -12,6 +12,9 @@ Downloads are kept in ``$XDG_CACHE_HOME/jetstream/downloads`` (default
 install doesn't download them again. A cached file is checked again before
 it's used.
 
+The wheel isn't compressed: uv unpacks it on the machine that built it, so
+compressing the binaries would only slow the build down.
+
 Any failure stops the build with a one-line ``*** jetstream: ...`` message
 rather than a traceback, and uv leaves the existing ``.venv`` as it was.
 """
@@ -29,9 +32,11 @@ import tempfile
 import tomllib
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
-from typing import IO, Any, Final, NamedTuple, NoReturn, NotRequired, TypedDict, override
+from typing import IO, Any, Final, Literal, NamedTuple, NoReturn, NotRequired, TypedDict, override
 
+from hatchling.builders import wheel
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 # (sys.platform, platform.machine()) -> wheel platform tag
@@ -219,6 +224,17 @@ def run_scripts(root: Path) -> list[Path]:
     return scripts
 
 
+class UncompressedZipFile(wheel._WheelZipFile):  # noqa: SLF001 (hatchling has no setting for compression)
+    """hatchling's wheel writer, without its compression."""
+
+    @override
+    def open(self, name: str | zipfile.ZipInfo, mode: Literal["r", "w"] = "r", pwd: bytes | None = None, *, force_zip64: bool = False) -> IO[bytes]:
+        """Open a file in the wheel, storing it uncompressed if it's being written."""
+        if mode == "w" and isinstance(name, zipfile.ZipInfo):
+            name.compress_type = zipfile.ZIP_STORED
+        return super().open(name, mode, pwd, force_zip64=force_zip64)
+
+
 class JetstreamBuildHook(BuildHookInterface):
     """Tag the wheel ``py3-none-<platform>`` and bundle the pinned binaries."""
 
@@ -232,6 +248,8 @@ class JetstreamBuildHook(BuildHookInterface):
         tag: str = platform_tag()
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{tag}"
+
+        wheel._WheelZipFile = UncompressedZipFile  # noqa: SLF001  # ty: ignore[invalid-assignment]
 
         self._work_dir: Path = Path(tempfile.mkdtemp(prefix="jetstream-build-"))
         try:

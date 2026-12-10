@@ -309,6 +309,21 @@ def test_jetstream_lint_builds_each_pack(pack: str, marker: str, steps: list[str
             assert "pull_request" not in workflow[True], path  # yaml reads on: as True
 
 
+def test_no_workflow_caches_uvs_downloads() -> None:
+    """Every setup-uv step turns its cache off, and no other step caches uv's: it would hold the built jetstream wheel."""
+    for path, file in sync.expected(("core", "python", "website", "redirect")).files.items():
+        if path.startswith(".github/workflows/"):
+            assert file.content.count(b"uses: astral-sh/setup-uv@") == file.content.count(b"enable-cache: false"), path
+            assert b".cache/uv" not in file.content, path
+
+
+def test_only_jetstream_lint_uses_a_cache() -> None:
+    """No other workflow restores a cache, so the nightly SCA scans with the latest trivy DB."""
+    for path, file in sync.expected(("core", "python", "website", "redirect")).files.items():
+        if path.startswith(".github/workflows/") and path != ".github/workflows/jetstream-lint.yaml":
+            assert b"actions/cache" not in file.content, path
+
+
 # --- sync, then check
 
 

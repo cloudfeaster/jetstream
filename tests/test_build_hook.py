@@ -10,10 +10,13 @@ import tarfile
 import tomllib
 import types
 import urllib.error
+import zipfile
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from hatchling.builders import wheel
+from hatchling.builders.plugin.interface import IncludedFile
 
 ROOT: Final[Path] = Path(__file__).parent.parent
 BINARIES: Final[set[str]] = {"mado", "d2", "gitleaks", "trivy", "jq", "lychee"}
@@ -273,6 +276,25 @@ def test_a_failed_build_leaves_no_temporary_folder(tmp_path: Path, monkeypatch: 
     with pytest.raises(SystemExit):
         hook.initialize("standard", {"shared_scripts": {}})
     assert list(work.iterdir()) == []
+
+
+def test_the_wheel_is_not_compressed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After the hook runs, hatchling stores every file in the wheel uncompressed: the binaries, and those it writes itself."""
+    monkeypatch.setattr(wheel, "_WheelZipFile", wheel._WheelZipFile)  # undone after the test
+    monkeypatch.setattr(hatch_build, "load_binaries", lambda *_args: [])
+    hook: hatch_build.JetstreamBuildHook = hatch_build.JetstreamBuildHook(str(ROOT), {}, None, None, str(tmp_path), "wheel")
+    hook.initialize("standard", {"shared_scripts": {}})
+    hook.finalize("standard", {}, "")
+
+    tool: Path = tmp_path / "tool"
+    tool.write_bytes(b"tool" * 1000)
+    with wheel.WheelArchive("project", reproducible=True) as archive:
+        archive.add_shared_script(IncludedFile(str(tool), "", "tool"))
+        archive.write_metadata("METADATA", "Name: project\n" * 1000)
+    with zipfile.ZipFile(archive.path) as built:
+        assert built.testzip() is None
+        assert [info.compress_type for info in built.infolist()] == [zipfile.ZIP_STORED] * 2
+    Path(archive.path).unlink()
 
 
 def test_extract_writes_an_executable(tmp_path: Path) -> None:
