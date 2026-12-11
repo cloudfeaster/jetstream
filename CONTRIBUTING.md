@@ -94,6 +94,8 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
 
 The commits decide the version. Before 1.0.0, a breaking change (`feat!:`) or a `feat:` bumps the minor version, and a `fix:` bumps the patch version. From 1.0.0 on, a breaking change bumps the major version. A change is breaking if a repo must change something it owns to take the release.
 
+A dependency update (`build(deps):`) is released too, as a patch version, because jetstream's pins are what other repos get. `release-please-config.json`'s `changelog-sections` lists the commit types that are: those marked `hidden` don't make a release on their own, and aren't in `CHANGELOG.md`.
+
 Two org rulesets protect the tags: only the `cloudfeaster-release` App can create a tag, and no one, the App and org owners included, can move or delete one. So a release's only source is release-please, and a tag can't be created by hand, even by an owner. If a release fails between merging the release PR and tagging, rerun the `release-please` workflow. The rulesets are part of the org's setup, and are checked every night. They replace a `vX.Y.Z` tag name pattern, which GitHub Team doesn't enforce (decision 9 in #1).
 
 A release is only its tag and its GitHub Release notes. Never attach a built wheel or any other file to a release, publish jetstream to a package index, or publish an image with jetstream installed, without a licensing review first. jetstream not distributing the tools it installs is what lets it include them whatever their license ([How jetstream is distributed](README.md#how-jetstream-is-distributed)). The `release-assets` workflow fails if a release ever has a file attached.
