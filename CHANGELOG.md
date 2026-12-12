@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.1](https://github.com/cloudfeaster/jetstream/compare/v1.4.0...v1.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* use css-what 8.1.0 in a new website, for three CVEs ([#225](https://github.com/cloudfeaster/jetstream/issues/225)) ([c889ee3](https://github.com/cloudfeaster/jetstream/commit/c889ee3a54cd0d6b22cda284de0d6c1c9986a8b7))
+
+
+### Dependencies
+
+* **deps:** Bump sqlfluff ([#227](https://github.com/cloudfeaster/jetstream/issues/227)) ([2b84c20](https://github.com/cloudfeaster/jetstream/commit/2b84c20e4911f4b04d1e8b1f5cf55c367bf9d7a3))
+* **deps:** Bump ty from 1.0.0 to 1.1.0 in the version-updates group ([#223](https://github.com/cloudfeaster/jetstream/issues/223)) ([53af51b](https://github.com/cloudfeaster/jetstream/commit/53af51bbee295e3215f77296b17a586e6f88b5ed))
+
 ## [1.4.0](https://github.com/cloudfeaster/jetstream/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 
