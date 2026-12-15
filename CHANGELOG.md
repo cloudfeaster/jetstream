@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.2](https://github.com/cloudfeaster/jetstream/compare/v1.4.1...v1.4.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* review CVE-2026-144291 ([#230](https://github.com/cloudfeaster/jetstream/issues/230)) ([83c6036](https://github.com/cloudfeaster/jetstream/commit/83c60362e3d1672b7c2de8fac95e874a919ba960))
+
+
+### Dependencies
+
+* **deps:** Bump the version-updates group across 1 directory with 3 updates ([#229](https://github.com/cloudfeaster/jetstream/issues/229)) ([e0ad87d](https://github.com/cloudfeaster/jetstream/commit/e0ad87ddc3fc74870e00de4abfe2dc2ce7d7fd93))
+
 ## [1.4.1](https://github.com/cloudfeaster/jetstream/compare/v1.4.0...v1.4.1) (2026-12-11)
 
 
