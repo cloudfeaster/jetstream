@@ -233,6 +233,21 @@ def test_core_owns_its_files() -> None:
     assert want.pyproject_keys[("tool", "uv", "exclude-newer")] == "7 days"
 
 
+def test_core_runs_the_integration_tests_last_and_verbosely() -> None:
+    """The last of core's hooks runs the integration tests on every commit, and shows their output when they pass too."""
+    config: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".pre-commit-config.yaml"].content)
+    hook: dict[str, Any] = config["repos"][0]["hooks"][-1]
+    assert hook == {
+        "id": "integration-tests",
+        "name": "integration tests",
+        "entry": "run-integration-tests.sh",
+        "language": "system",
+        "pass_filenames": False,
+        "always_run": True,
+        "verbose": True,
+    }
+
+
 # --- what the python pack adds
 
 

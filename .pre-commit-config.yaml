@@ -108,6 +108,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # Last of core's hooks, so the quick ones report first. verbose shows
+      # the durations, and any "no GPU found" line, when it passes too.
+      - id: integration-tests
+        name: integration tests
+        entry: run-integration-tests.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+
       - id: ruff
         name: ruff (Python lint and format check)
         entry: run-ruff.sh

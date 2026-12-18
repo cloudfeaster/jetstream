@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Run the repo's tests marked integration, the ones run-unit-tests.sh leaves
-# out: jetstream-lint.yaml runs them after the hooks. It runs them in parallel,
-# with a pytest-xdist worker per CPU, reports how long each took, and passes when
-# the repo has none. Where nvidia-smi sees no GPU, such as on a GitHub runner,
+# out, for the integration-tests hook. It runs them in parallel, with a
+# pytest-xdist worker per CPU, reports how long each took, and passes when the
+# repo has none. Where nvidia-smi sees no GPU, such as on a GitHub runner,
 # it leaves out the tests marked gpu, and says so.
 
 set -euo pipefail
