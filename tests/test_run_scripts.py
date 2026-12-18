@@ -1472,6 +1472,52 @@ def test_integration_tests_run_only_the_integration_tests(repo: Path, run: Run) 
     assert re.search(r"^=+ 1 failed in ", result.stdout, re.MULTILINE), result.stdout
 
 
+# One integration test that passes, and one marked gpu that fails.
+GPU_TESTS: Final[dict[str, str]] = {
+    "pyproject.toml": '[tool.pytest.ini_options]\nmarkers = ["integration: slow", "gpu: needs a GPU"]\n',
+    "tests/test_a.py": ("import pytest\n\n\n@pytest.mark.integration\ndef test_cpu():\n    pass\n\n\n@pytest.mark.integration\n@pytest.mark.gpu\ndef test_gpu():\n    assert False\n"),
+}
+NO_GPU: Final[str] = "no GPU found (nvidia-smi -L): leaving out the tests marked gpu"
+
+
+def fake_nvidia_smi(system_path: str, tmp_path: Path, status: int) -> str:
+    """Return system_path with an nvidia-smi first that exits ``status``."""
+    bin_dir: Path = tmp_path / "nvidia-smi-bin"
+    bin_dir.mkdir()
+    script: Path = bin_dir / "nvidia-smi"
+    script.write_text(f"#!/usr/bin/env bash\nexit {status}\n")
+    script.chmod(0o755)
+    return f"{bin_dir}:{system_path}"
+
+
+def test_integration_tests_run_the_gpu_tests_where_there_is_a_gpu(repo: Path, system_path: str, tmp_path: Path) -> None:
+    """When nvidia-smi -L sees a GPU, the tests marked gpu run too."""
+    add(repo, GPU_TESTS)
+    result: subprocess.CompletedProcess[str] = run_script(fake_nvidia_smi(system_path, tmp_path, 0), repo, "run-integration-tests.sh")
+    assert result.returncode == 1
+    assert re.search(r"^=+ 1 failed, 1 passed in ", result.stdout, re.MULTILINE), result.stdout
+    assert NO_GPU not in result.stderr
+
+
+@pytest.mark.parametrize("nvidia_smi", ["fails", "missing"])
+def test_integration_tests_leave_out_the_gpu_tests_without_a_gpu(repo: Path, system_path: str, tmp_path: Path, nvidia_smi: str) -> None:
+    """When nvidia-smi -L fails, or there's no nvidia-smi, the tests marked gpu are left out, and the script says so."""
+    path: str = fake_nvidia_smi(system_path, tmp_path, 9) if nvidia_smi == "fails" else system_path
+    add(repo, GPU_TESTS)
+    result: subprocess.CompletedProcess[str] = run_script(path, repo, "run-integration-tests.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert re.search(r"^=+ 1 passed in ", result.stdout, re.MULTILINE), result.stdout
+    assert NO_GPU in result.stderr
+
+
+def test_integration_tests_pass_when_only_gpu_tests_are_left_out(repo: Path, run: Run) -> None:
+    """Without a GPU, a repo whose only integration tests are marked gpu passes, though pytest collects none."""
+    add(repo, {"pyproject.toml": GPU_TESTS["pyproject.toml"], "tests/test_a.py": "import pytest\n\n\n@pytest.mark.integration\n@pytest.mark.gpu\ndef test_gpu():\n    assert False\n"})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-integration-tests.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert NO_GPU in result.stderr
+
+
 def test_integration_tests_pass_when_there_are_none(repo: Path, run: Run) -> None:
     """A repo with no integration tests passes, though pytest exits 5 when it collects none."""
     add(repo, {"tests/test_a.py": "def test_unit():\n    pass\n"})
