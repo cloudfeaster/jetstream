@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.5.0](https://github.com/cloudfeaster/jetstream/compare/v1.4.2...v1.5.0) (2026-12-18)
+
+
+### Features
+
+* report every integration test's duration ([#241](https://github.com/cloudfeaster/jetstream/issues/241)) ([f4d2e0b](https://github.com/cloudfeaster/jetstream/commit/f4d2e0bf3538badfd36ee68892d6312a34cda8d8))
+* run gpu-marked integration tests only where there is a GPU ([#242](https://github.com/cloudfeaster/jetstream/issues/242)) ([7e39c6a](https://github.com/cloudfeaster/jetstream/commit/7e39c6a53c14338af0728aadc580f3c4f9f12603))
+
+
+### Bug Fixes
+
+* bump d2 from 0.10.1 to 0.11.0 ([#237](https://github.com/cloudfeaster/jetstream/issues/237)) ([d9f542b](https://github.com/cloudfeaster/jetstream/commit/d9f542b9f3b9b0ed147258d83a1f0f2d1d079b2d))
+
+
+### Dependencies
+
+* **deps-dev:** Bump astro ([#235](https://github.com/cloudfeaster/jetstream/issues/235)) ([b098572](https://github.com/cloudfeaster/jetstream/commit/b0985727a83a632ac68e6bd78b96f744c9b99b93))
+* **deps:** Bump @lhci/cli from 0.16.1 to 0.17.0 in /src/jetstream/node/lighthouse in the version-updates group ([#234](https://github.com/cloudfeaster/jetstream/issues/234)) ([023d5ab](https://github.com/cloudfeaster/jetstream/commit/023d5ab442af9723c820f399829cf27e83810e24))
+* **deps:** Bump filelock ([#232](https://github.com/cloudfeaster/jetstream/issues/232)) ([83bed0d](https://github.com/cloudfeaster/jetstream/commit/83bed0d612b660df689ebe79c22249f63bd5dbfa))
+* **deps:** Bump googleapis/release-please-action ([#233](https://github.com/cloudfeaster/jetstream/issues/233)) ([e13a7b3](https://github.com/cloudfeaster/jetstream/commit/e13a7b3a76021a43d7631cd77c6bc5c5a38f5138))
+
 ## [1.4.2](https://github.com/cloudfeaster/jetstream/compare/v1.4.1...v1.4.2) (2026-12-15)
 
 
