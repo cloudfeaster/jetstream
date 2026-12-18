@@ -233,6 +233,21 @@ def test_core_owns_its_files() -> None:
     assert want.pyproject_keys[("tool", "uv", "exclude-newer")] == "7 days"
 
 
+def test_core_runs_the_integration_tests_last_and_verbosely() -> None:
+    """The last of core's hooks runs the integration tests on every commit, and shows their output when they pass too."""
+    config: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".pre-commit-config.yaml"].content)
+    hook: dict[str, Any] = config["repos"][0]["hooks"][-1]
+    assert hook == {
+        "id": "integration-tests",
+        "name": "integration tests",
+        "entry": "run-integration-tests.sh",
+        "language": "system",
+        "pass_filenames": False,
+        "always_run": True,
+        "verbose": True,
+    }
+
+
 # --- what the python pack adds
 
 
@@ -300,6 +315,16 @@ def test_redirect_pack_adds_its_deploy_and_doc() -> None:
     assert deploy["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
 
 
+def test_jetstream_lint_runs_the_integration_tests_only_through_their_hook() -> None:
+    """The jetstream lint workflow has no step of its own for the integration tests: the pre-commit step runs their hook, which isn't skipped."""
+    lint: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".github/workflows/jetstream-lint.yaml"].content)
+    steps: list[dict[str, Any]] = lint["jobs"]["lint"]["steps"]
+    assert not [step["name"] for step in steps if "run-integration-tests.sh" in step.get("run", "")]
+    hooks: dict[str, Any] = next(step for step in steps if step["name"] == "pre-commit hooks")
+    assert "run --all-files" in hooks["run"]
+    assert "integration-tests" not in hooks["env"]["SKIP"]
+
+
 @pytest.mark.parametrize(
     ("pack", "marker", "steps"),
     [
@@ -362,6 +387,7 @@ def test_sync_adds_missing_keys_and_keeps_the_repos(repo: Path) -> None:
     assert config["tool"]["uv"] == {"required-version": ">=0.13.5", "exclude-newer": "7 days"}
     assert config["tool"]["pytest"]["ini_options"]["markers"] == [
         "integration: slow tests that run-unit-tests.sh leaves out",
+        "gpu: integration tests that are only practical with a GPU, which run-integration-tests.sh leaves out where there isn't one",
     ]
 
 
