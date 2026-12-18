@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.1](https://github.com/cloudfeaster/jetstream/compare/v1.5.0...v1.5.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* run the gpu tests in one pytest-xdist worker ([#247](https://github.com/cloudfeaster/jetstream/issues/247)) ([a2a90b2](https://github.com/cloudfeaster/jetstream/commit/a2a90b29eb83945d19000a5c172edcdd1e8d421a))
+
+
+### Dependencies
+
+* **deps:** Bump googleapis/release-please-action ([#245](https://github.com/cloudfeaster/jetstream/issues/245)) ([4445bc4](https://github.com/cloudfeaster/jetstream/commit/4445bc4e2f6ef06bd6215bd23f3ac7ee9d5a7277))
+* **deps:** Bump the version-updates group with 4 updates ([#244](https://github.com/cloudfeaster/jetstream/issues/244)) ([95d6664](https://github.com/cloudfeaster/jetstream/commit/95d6664b47f03f84a9cc50bb33a6a86811a32e3a))
+
 ## [1.5.0](https://github.com/cloudfeaster/jetstream/compare/v1.4.2...v1.5.0) (2026-12-18)
 
 
