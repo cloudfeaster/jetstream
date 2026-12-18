@@ -87,7 +87,10 @@ known_first_party = ["jetstream"]  # under src/, where deptry doesn't look
 optional_dependencies_dev_groups = ["core", "python", "website", "redirect"]
 
 [tool.deptry.per_rule_ignores]
-DEP004 = ["hatchling"]  # hatch_build.py is the build hook, and hatchling the build backend
+DEP004 = [
+    "hatchling",  # hatch_build.py is the build hook, and hatchling the build backend
+    "pytest",  # pytest_gpu_group.py is a pytest plugin, which only pytest loads
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

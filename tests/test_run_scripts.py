@@ -1499,6 +1499,31 @@ def test_integration_tests_run_the_gpu_tests_where_there_is_a_gpu(repo: Path, sy
     assert NO_GPU not in result.stderr
 
 
+def test_integration_tests_run_the_gpu_tests_in_one_worker(repo: Path, system_path: str, tmp_path: Path) -> None:
+    """The tests marked gpu, in two modules, all run in the same pytest-xdist worker."""
+    workers: Path = tmp_path / "workers"
+    workers.mkdir()
+    module: str = f"""import os
+import pathlib
+import time
+
+import pytest
+
+
+@pytest.mark.integration
+@pytest.mark.gpu
+@pytest.mark.parametrize("i", range(4))
+def test_gpu(i):
+    pathlib.Path({str(workers)!r}, os.environ["PYTEST_XDIST_WORKER"]).touch()
+    time.sleep(0.1)  # long enough for other workers to take some, if they could
+"""
+    add(repo, {"pyproject.toml": GPU_TESTS["pyproject.toml"], "tests/test_a.py": module, "tests/test_b.py": module})
+    result: subprocess.CompletedProcess[str] = run_script(fake_nvidia_smi(system_path, tmp_path, 0), repo, "run-integration-tests.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert re.search(r"^=+ 8 passed in ", result.stdout, re.MULTILINE), result.stdout
+    assert len(list(workers.iterdir())) == 1
+
+
 @pytest.mark.parametrize("nvidia_smi", ["fails", "missing"])
 def test_integration_tests_leave_out_the_gpu_tests_without_a_gpu(repo: Path, system_path: str, tmp_path: Path, nvidia_smi: str) -> None:
     """When nvidia-smi -L fails, or there's no nvidia-smi, the tests marked gpu are left out, and the script says so."""
