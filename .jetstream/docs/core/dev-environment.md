@@ -71,6 +71,7 @@ The pre-commit hooks, which CI also runs (`pre-commit run --all-files`), all cal
 | `gitleaks` | no secrets in the git history; a false positive goes in `.gitleaksignore` |
 | `trivy` | no known vulnerabilities in the lockfiles (see [Vulnerabilities](#vulnerabilities)) |
 | `unit-tests` | the repo's tests pass (pytest, leaving out those marked `integration`); with the python pack, under coverage too (see its `python.md`) |
+| `integration-tests` | the repo's tests marked `integration` pass, leaving out those also marked `gpu` where there's no GPU (see below); it runs last of core's hooks |
 
 To run them all, as CI does:
 
@@ -80,7 +81,11 @@ pre-commit run --all-files
 
 A repo can't add hooks. It adds a check by adding a test, which the `unit-tests` hook runs.
 
-A slow test, such as one that needs the network, is marked `@pytest.mark.integration`. No hook runs those: the `jetstream-lint.yaml` workflow runs them after the hooks, with `run-integration-tests.sh`, which you can also run yourself. They run in parallel, in a [pytest-xdist](https://pytest-xdist.readthedocs.io/) worker for each CPU, so each test must use its own files (`tmp_path`), not a shared path, and anything a test downloads into a shared place must be safe to download from several workers at once. Then it builds what each pack builds, and checks the result, such as the python pack's wheel and the website pack's site (see each pack's docs), since `jetstream lint` is the one check a pull request must pass.
+A slow test, such as one that needs the network, is marked `@pytest.mark.integration`. The `unit-tests` hook leaves those out, and the `integration-tests` hook runs them, with `run-integration-tests.sh`, which you can also run yourself. So a commit takes as long as the repo's integration tests, on top of the other hooks. They run in parallel, in a [pytest-xdist](https://pytest-xdist.readthedocs.io/) worker for each CPU, so each test must use its own files (`tmp_path`), not a shared path, and anything a test downloads into a shared place must be safe to download from several workers at once. The hook shows how long each test took, even when it passes.
+
+A test that's only practical with a GPU, such as one that runs an ML model on real photos, is marked `@pytest.mark.gpu` as well as `integration`. Mark it because it's slow without a GPU, not just because it uses a model: a test that runs a model on a tiny blank image takes a few seconds on a CPU, and stays unmarked. `run-integration-tests.sh` runs the `gpu` tests only where `nvidia-smi -L` sees an Nvidia GPU. Elsewhere, such as on GitHub's runners, it leaves them out and says so (`no GPU found`), so a broken driver can't quietly skip the tests that matter most. Any other GPU counts as none.
+
+After the hooks, the `jetstream-lint.yaml` workflow builds what each pack builds, and checks the result, such as the python pack's wheel and the website pack's site (see each pack's docs), since `jetstream lint` is the one check a pull request must pass.
 
 ## Vulnerabilities
 
