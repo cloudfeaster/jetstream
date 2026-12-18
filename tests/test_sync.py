@@ -315,6 +315,16 @@ def test_redirect_pack_adds_its_deploy_and_doc() -> None:
     assert deploy["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
 
 
+def test_jetstream_lint_runs_the_integration_tests_only_through_their_hook() -> None:
+    """The jetstream lint workflow has no step of its own for the integration tests: the pre-commit step runs their hook, which isn't skipped."""
+    lint: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".github/workflows/jetstream-lint.yaml"].content)
+    steps: list[dict[str, Any]] = lint["jobs"]["lint"]["steps"]
+    assert not [step["name"] for step in steps if "run-integration-tests.sh" in step.get("run", "")]
+    hooks: dict[str, Any] = next(step for step in steps if step["name"] == "pre-commit hooks")
+    assert "run --all-files" in hooks["run"]
+    assert "integration-tests" not in hooks["env"]["SKIP"]
+
+
 @pytest.mark.parametrize(
     ("pack", "marker", "steps"),
     [

@@ -4,9 +4,9 @@
 # One job, "jetstream lint", so the org ruleset can require one stable
 # status check. It runs what a developer's git hooks run (decision 10):
 # uv sync installs jetstream's tools, then jetstream check and every
-# pre-commit hook. Then the tests marked integration, which no hook runs,
-# and each pack's build and its checks, so a pull request that breaks
-# them can't merge: the ruleset requires this check, and no other.
+# pre-commit hook, the integration tests' included. Then each pack's build
+# and its checks, so a pull request that breaks them can't merge: the
+# ruleset requires this check, and no other.
 name: jetstream lint
 
 on:
@@ -145,13 +145,9 @@ jobs:
           path: ~/.cache/trivy/db
           key: ${{ steps.new-trivy-db.outputs.key }}
 
-      - name: integration tests
-        if: ${{ !cancelled() }}
-        run: uv run --no-sync run-integration-tests.sh
-
       # A file only the pack writes says it's there. Each step runs after a
-      # failure before it, as the integration tests do, so one run shows
-      # every failure; the site's checks need the site it built.
+      # failure before it, so one run shows every failure; the site's checks
+      # need the site it built.
       - name: Build the site (website pack)
         id: site
         if: ${{ !cancelled() && hashFiles('.nvmrc') != '' && hashFiles('package-lock.json') != '' }}
