@@ -11,6 +11,7 @@ exclude-newer = "7 days"
 [tool.pytest.ini_options]
 markers = [
     "integration: slow tests that run-unit-tests.sh leaves out",
+    "gpu: integration tests that are only practical with a GPU, which run-integration-tests.sh leaves out where there isn't one",
 ]
 
 # sqlfluff (run-sqlfluff.sh). The repo sets [tool.sqlfluff.core] dialect,

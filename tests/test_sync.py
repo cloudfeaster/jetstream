@@ -362,6 +362,7 @@ def test_sync_adds_missing_keys_and_keeps_the_repos(repo: Path) -> None:
     assert config["tool"]["uv"] == {"required-version": ">=0.13.5", "exclude-newer": "7 days"}
     assert config["tool"]["pytest"]["ini_options"]["markers"] == [
         "integration: slow tests that run-unit-tests.sh leaves out",
+        "gpu: integration tests that are only practical with a GPU, which run-integration-tests.sh leaves out where there isn't one",
     ]
 
 
