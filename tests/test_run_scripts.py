@@ -26,6 +26,8 @@ VENV_BIN: Final[Path] = Path(sys.prefix) / "bin"
 CORE_FILES: Final[Path] = ROOT / "src" / "jetstream" / "files" / "core"
 CORE_PARTS: Final[Path] = ROOT / "src" / "jetstream" / "parts" / "core"
 PYTHON_PARTS: Final[Path] = ROOT / "src" / "jetstream" / "parts" / "python"
+# The requires-python of a repo on the Python the tests run on, so uv needs no other.
+THIS_PYTHON: Final[str] = f"=={sys.version_info.major}.{sys.version_info.minor}.*"
 # run(repo, "run-<tool>.sh", *args) runs a script in repo.
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -593,7 +595,7 @@ def test_trivy_config_includes_dev_dependencies(repo: Path, tmp_path: Path) -> N
 def lock(repo: Path, *dependencies: str) -> None:
     """Give ``repo`` a project depending on ``dependencies``, with its uv.lock, and stage them."""
     listed: str = ", ".join(f'"{dependency}"' for dependency in dependencies)
-    add(repo, {"pyproject.toml": PYTHON_PYPROJECT + f'\n[project]\nname = "a"\nversion = "0"\nrequires-python = "==3.13.*"\ndependencies = [{listed}]\n'})
+    add(repo, {"pyproject.toml": PYTHON_PYPROJECT + f'\n[project]\nname = "a"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\ndependencies = [{listed}]\n'})
     uv: str | None = shutil.which("uv")
     assert uv is not None
     subprocess.run([uv, "lock", "--quiet"], cwd=repo, check=True)  # noqa: S603 (only the tests' own arguments)
@@ -669,7 +671,7 @@ PRUNE_ERROR: Final[int] = 2
 
 def lock_project(repo: Path, uv_table: str) -> None:
     """Give ``repo`` a project depending on flask 3.0.0 (which needs Jinja2>=3.1.2), with ``uv_table`` and its uv.lock."""
-    add(repo, {"pyproject.toml": f'[project]\nname = "a"\nversion = "0"\nrequires-python = "==3.13.*"\ndependencies = ["flask==3.0.0"]\n\n[tool.uv]\n{uv_table}'})
+    add(repo, {"pyproject.toml": f'[project]\nname = "a"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\ndependencies = ["flask==3.0.0"]\n\n[tool.uv]\n{uv_table}'})
     uv: str | None = shutil.which("uv")
     assert uv is not None
     subprocess.run([uv, "lock", "--quiet"], cwd=repo, check=True)  # noqa: S603 (only the tests' own arguments)

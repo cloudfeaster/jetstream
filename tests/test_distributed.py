@@ -10,11 +10,11 @@ import pytest
 
 from jetstream import cli, distributed, sync
 
-PYPROJECT: Final[str] = """\
+PYPROJECT: Final[str] = f"""\
 [project]
 name = "example"
 version = "0.0.0"
-requires-python = "==3.13.*"
+requires-python = "=={sync.PYTHONS[-1]}.*"
 
 [tool.jetstream]
 packs = ["core"]

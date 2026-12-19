@@ -1,4 +1,4 @@
-"""The ``jetstream`` command: ``sync``, ``check``, ``new-repo``, ``build-redirect`` and ``apt-packages``."""
+"""The ``jetstream`` command: ``sync``, ``check``, ``new-repo``, ``build-redirect``, ``apt-packages`` and ``python-versions``."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ COMMANDS: Final[dict[str, str]] = {
     "new-repo": "create a new repo's first pyproject.toml, then sync",
     "build-redirect": "write a redirect site's pages (redirect pack) into a folder",
     "apt-packages": "print the apt packages [tool.jetstream] apt-packages lists, one per line",
+    "python-versions": "print the Python versions the repo's requires-python allows, one per line",
 }
 
 
@@ -106,6 +107,13 @@ def run_apt_packages(root: Path) -> int:
     return EXIT_OK
 
 
+def run_python_versions(root: Path) -> int:
+    """Print the Python versions the repo's requires-python allows, one per line, for jetstream-lint.yaml to run its checks on."""
+    for python in sync.python_versions(root):
+        sys.stdout.write(f"{python}\n")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the ``jetstream`` command and return its exit status."""
     args: argparse.Namespace = build_parser().parse_args(argv)
@@ -117,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_build_redirect(root, args.out)
         if args.command == "apt-packages":
             return run_apt_packages(root)
+        if args.command == "python-versions":
+            return run_python_versions(root)
         return run_sync(root) if args.command == "sync" else run_check(root)
     except (sync.SyncError, new_repo.NewRepoError) as e:
         sys.stderr.write(f"*** jetstream: {e}\n")

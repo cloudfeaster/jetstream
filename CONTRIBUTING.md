@@ -74,6 +74,18 @@ It has a ceiling too. Dependabot runs `uv lock` with the uv in [dependabot-core'
 
 To change it, edit `required-version` in core's part, run `jetstream sync` (jetstream's own `pyproject.toml` has the same key) and `uv lock`, and commit it as a `fix:`, so it's released.
 
+## Supported Python versions
+
+A repo can be on any Python version in `PYTHONS` (`src/jetstream/sync.py`), so one whose dependencies aren't ready for a new Python doesn't hold the others back ([dev-environment.md](src/jetstream/docs/core/dev-environment.md#python-version)). jetstream is installed into each repo's `.venv`, so its own `requires-python` is the range of all of them, and `jetstream lint` runs on each. It can't use a feature the oldest doesn't have, which ruff and ty check for.
+
+To add or drop a version:
+
+1. Change `PYTHONS`, `requires-python` in core's part (`src/jetstream/parts/core/pyproject.toml`, the newest version) and jetstream's own `requires-python` in `pyproject.toml` (the range). Tests check that they agree.
+1. Update the docs that name the versions.
+1. Run `uv lock`, `uv sync` and `jetstream sync`.
+
+Versions are dropped by hand, when we decide to, not on a date. It's a breaking change (`feat!:`), because a repo that still allows the version can't take the release, so move every repo off it first.
+
 ## Licenses of the tools jetstream installs
 
 Every tool jetstream installs is a development tool, so it may have any open-source license except that an AGPL one needs a review first ([licensing.md](src/jetstream/docs/core/licensing.md#development-tools)). `tests/test_dev_tool_licenses.py` checks these against a list of the open-source SPDX license IDs (`OPEN_SOURCE`), by ID, so a source-available license such as `FSL-1.1-Apache-2.0` doesn't pass for Apache:

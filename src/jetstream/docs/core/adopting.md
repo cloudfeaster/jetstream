@@ -11,7 +11,7 @@ How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo
     name = "<repo name>"
     version = "0.0.0"
     description = "<what the repo is>"
-    requires-python = "==3.13.*"
+    requires-python = "==3.14.*"  # or another version jetstream supports
     dependencies = []
 
     [dependency-groups]

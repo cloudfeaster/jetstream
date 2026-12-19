@@ -22,6 +22,26 @@ source cfg4dev.sh
 
 If `uv sync` fails, it skips the rest; if another step fails, the rest still run. Either way, it returns 1. Run it again whenever you like; it only changes what's out of date. In VS Code, every new terminal runs it for you (`.vscode/terminal-init.sh`). CI doesn't use it: the `jetstream-lint.yaml` workflow runs `uv sync --locked` itself.
 
+## Python version
+
+jetstream supports more than one Python version at a time, now 3.13 and 3.14, so each repo moves to a new one when its dependencies are ready. `requires-python` in `pyproject.toml` says which the repo is on:
+
+```toml
+[project]
+requires-python = "==3.14.*"
+```
+
+It's one of:
+
+- **one version**, such as `==3.14.*`: right for most repos, such as an app or a website, which only ever runs on one;
+- **a range**, such as `>=3.13,<3.15`: for a package that others install on different versions. It names its upper limit, and is written exactly like that, without spaces.
+
+`jetstream sync` leaves any of these as it is, and replaces anything else with the newest version. `jetstream lint` runs every check on each version `requires-python` allows, and passes only if they all pass. Locally, the hooks run only on the version `.venv` has; `uv sync --python 3.13` switches it. `jetstream python-versions` prints the list.
+
+To move a repo to another version, change `requires-python`, run `source cfg4dev.sh`, which locks the dependencies again and rebuilds `.venv` if it has to, and commit `pyproject.toml` and `uv.lock`.
+
+A later jetstream release drops the oldest version. A repo that still allows it can't take that release, or any after it: its `jetstream-update.yaml` workflow fails until the repo stops allowing it, in a pull request of its own.
+
 ## System packages
 
 A repo whose code or tests run a program that isn't a Python package, such as ExifTool, lists its Debian/Ubuntu package in `pyproject.toml`:
@@ -50,7 +70,7 @@ To change one of those files, change it in jetstream, then bump the repo's jetst
 | **Owned by jetstream** | `cfg4dev.sh`, `.pre-commit-config.yaml`, the tool configs (`mado.toml`, `.yamllint`, `.shellcheckrc`, `.trivy.yaml`, `.jsonlintignore`), `.vscode/`'s `settings.json`, `terminal-init.sh` and `.gitignore`, `.claude/settings.json`, `.claude/skills/jetstream-*/`, `.github/dependabot.yml`, `.github/workflows/jetstream-*.yaml`, `.jetstream/docs/` and `.jetstream/trivyignore` | jetstream; `sync` writes them, `check` enforces them |
 | **Owned by the repo** | `cfg4dev.local.sh`, `.trivyignore`, `.gitleaksignore`, `CONTRIBUTING.md`, `CLAUDE.md`, and the repo's own workflows | the repo |
 | **A jetstream block in a repo's file** | `.gitignore`, between `# >>> jetstream` and `# <<< jetstream` | jetstream inside the block, the repo outside it |
-| **Both set values** | `pyproject.toml` | jetstream sets certain keys, such as `requires-python` and `[tool.uv] exclude-newer`, and the repo owns every other key, including keys it adds to jetstream's tables; `sync` deletes a key or table jetstream used to set and no longer does, such as a tool's table once jetstream stops running the tool |
+| **Both set values** | `pyproject.toml` | jetstream sets certain keys, such as `[tool.uv] exclude-newer`, and `requires-python` to one of [a few values](#python-version), and the repo owns every other key, including keys it adds to jetstream's tables; `sync` deletes a key or table jetstream used to set and no longer does, such as a tool's table once jetstream stops running the tool |
 
 jetstream owns `.github/workflows/jetstream-*.yaml`, `.claude/skills/jetstream-*/` and `.jetstream/docs/` outright: `sync` deletes any file there that the release doesn't write. The repo's own Claude Code skills go in `.claude/skills/` under any other name.
 
