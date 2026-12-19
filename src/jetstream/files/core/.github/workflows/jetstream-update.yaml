@@ -25,6 +25,7 @@ jobs:
   update:
     name: jetstream update
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     # The App's private key is a secret of this environment, which only main
     # can deploy to.
     environment: jetstream-update

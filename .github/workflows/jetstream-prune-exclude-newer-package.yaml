@@ -21,6 +21,7 @@ jobs:
   prune:
     name: jetstream prune exclude-newer-package
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     permissions:
       contents: read
     steps:

@@ -8,6 +8,17 @@ Rules for every workflow, the repo's own and jetstream's. The `zizmor` hook audi
 
 Every workflow has a `workflow_dispatch:` trigger, next to its other triggers, so it can be run by hand from the Actions tab (or `gh workflow run`).
 
+## Timeouts
+
+Every job sets `timeout-minutes`, so a hung job fails in minutes rather than GitHub's default of 360. Use 5 for `jetstream lint` and for a Lighthouse job, which run longer, and 2 for every other job. GitHub has no workflow-wide setting, so put it on each job:
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+```
+
 ## Pin actions to a commit SHA
 
 Pin every action to its full 40-character commit SHA, with the version in a comment:

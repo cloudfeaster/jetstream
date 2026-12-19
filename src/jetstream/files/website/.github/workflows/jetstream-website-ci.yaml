@@ -30,6 +30,7 @@ jobs:
   build:
     name: jetstream website CI
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     permissions:
       contents: read
       pages: read  # to see whether Pages deploys from Actions
@@ -102,6 +103,7 @@ jobs:
     needs: build
     if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     permissions:
       pages: write  # to deploy to Pages
       id-token: write  # deploy-pages proves to Pages, with an OIDC token, which run made the artifact
