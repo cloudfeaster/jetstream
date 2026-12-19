@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/cloudfeaster/jetstream/compare/v1.5.1...v1.6.0) (2026-12-19)
+
+
+### Features
+
+* let each repo choose its Python version, or a range of them ([#250](https://github.com/cloudfeaster/jetstream/issues/250)) ([6c6c9cb](https://github.com/cloudfeaster/jetstream/commit/6c6c9cbcc57c8ab3d720af9cea3a71d817cc1e3b))
+
 ## [1.5.1](https://github.com/cloudfeaster/jetstream/compare/v1.5.0...v1.5.1) (2026-12-18)
 
 
