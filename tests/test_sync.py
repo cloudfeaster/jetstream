@@ -13,11 +13,11 @@ from jetstream import cli, sync
 
 ROOT: Final[Path] = Path(__file__).parent.parent
 
-PYPROJECT: Final[str] = """\
+PYPROJECT: Final[str] = f"""\
 [project]
 name = "example"  # the repo's name
 version = "0.1.0"
-requires-python = "==3.13.*"
+requires-python = "=={sync.PYTHONS[-1]}.*"
 dependencies = []
 
 [tool.jetstream]
@@ -318,7 +318,7 @@ def test_redirect_pack_adds_its_deploy_and_doc() -> None:
 def test_jetstream_lint_runs_the_integration_tests_only_through_their_hook() -> None:
     """The jetstream lint workflow has no step of its own for the integration tests: the pre-commit step runs their hook, which isn't skipped."""
     lint: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".github/workflows/jetstream-lint.yaml"].content)
-    steps: list[dict[str, Any]] = lint["jobs"]["lint"]["steps"]
+    steps: list[dict[str, Any]] = lint["jobs"]["checks"]["steps"]
     assert not [step["name"] for step in steps if "run-integration-tests.sh" in step.get("run", "")]
     hooks: dict[str, Any] = next(step for step in steps if step["name"] == "pre-commit hooks")
     assert "run --all-files" in hooks["run"]
@@ -339,13 +339,23 @@ def test_jetstream_lint_builds_each_pack(pack: str, marker: str, steps: list[str
     assert marker in want.files
     assert marker not in sync.expected(("core",)).files
     lint: dict[str, Any] = yaml.safe_load(want.files[".github/workflows/jetstream-lint.yaml"].content)
-    by_name: dict[str, dict[str, Any]] = {step["name"]: step for step in lint["jobs"]["lint"]["steps"]}
+    by_name: dict[str, dict[str, Any]] = {step["name"]: step for step in lint["jobs"]["checks"]["steps"]}
     assert f"hashFiles('{marker}')" in by_name[steps[0]]["if"]
     assert all("!cancelled()" in by_name[name]["if"] for name in steps)  # a hook's failure doesn't hide the build's
     for path, file in want.files.items():
         if path.startswith(".github/workflows/") and path != ".github/workflows/jetstream-lint.yaml":
             workflow: dict[Any, Any] = yaml.safe_load(file.content)
             assert "pull_request" not in workflow[True], path  # yaml reads on: as True
+
+
+def test_jetstream_lint_passes_only_if_every_python_version_does() -> None:
+    """The required check, jetstream lint, always runs, after the checks on every version: GitHub takes a skipped required check as passed."""
+    jobs: dict[str, Any] = yaml.safe_load(sync.expected(("core",)).files[".github/workflows/jetstream-lint.yaml"].content)["jobs"]
+    assert jobs["checks"]["strategy"]["matrix"]["python"] == "${{ fromJSON(needs.python-versions.outputs.versions) }}"
+    assert jobs["lint"]["name"] == "jetstream lint"
+    assert jobs["lint"]["needs"] == "checks"
+    assert jobs["lint"]["if"] == "${{ always() }}"
+    assert jobs["lint"]["steps"][0]["env"] == {"RESULT": "${{ needs.checks.result }}"}
 
 
 def test_no_workflow_caches_uvs_downloads() -> None:
@@ -400,6 +410,59 @@ def test_check_names_a_wrong_key_and_sync_fixes_only_that(synced: Path) -> None:
     assert sync.sync(synced) == ["pyproject.toml"]
     assert pyproject_of(synced)["tool"]["uv"]["exclude-newer"] == "7 days"
     assert sync.check(synced) == []
+
+
+# --- requires-python
+
+
+def test_requires_python_can_be_one_version_or_a_run_of_them() -> None:
+    """A repo can be on any one supported version, or on two or more in a row."""
+    assert sync.requires_python_choices(("3.13", "3.14", "3.15")) == {
+        "==3.13.*": ("3.13",),
+        "==3.14.*": ("3.14",),
+        "==3.15.*": ("3.15",),
+        ">=3.13,<3.15": ("3.13", "3.14"),
+        ">=3.13,<3.16": ("3.13", "3.14", "3.15"),
+        ">=3.14,<3.16": ("3.14", "3.15"),
+    }
+
+
+@pytest.mark.parametrize(("requires", "versions"), sync.REQUIRES_PYTHON.items())
+def test_a_repo_can_be_on_any_supported_python(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], requires: str, versions: tuple[str, ...]) -> None:
+    """Sync keeps a supported requires-python, check accepts it, and ``jetstream python-versions`` prints each version it allows."""
+    (repo / "pyproject.toml").write_text(PYPROJECT.replace(f"=={sync.PYTHONS[-1]}.*", requires))
+    sync.sync(repo)
+    assert pyproject_of(repo)["project"]["requires-python"] == requires
+    assert sync.check(repo) == []
+    monkeypatch.chdir(repo)
+    assert cli.main(["python-versions"]) == cli.EXIT_OK
+    assert capsys.readouterr().out.splitlines() == list(versions)
+
+
+@pytest.mark.parametrize("requires", ["==3.12.*", ">=3.13", "==3.14.2"])
+def test_an_unsupported_python_is_an_error_and_sync_sets_the_newest(synced: Path, requires: str) -> None:
+    """Any other requires-python is named by check, with what jetstream sets and accepts, has no versions, and is replaced by sync with the newest supported."""
+    pyproject: Path = synced / "pyproject.toml"
+    newest: str = f"=={sync.PYTHONS[-1]}.*"
+    pyproject.write_text(pyproject.read_text().replace(newest, requires))
+    found: list[str] = sync.check(synced)
+    assert len(found) == 1
+    assert found[0].startswith(f'pyproject.toml: [project] requires-python is "{requires}"; jetstream sets "{newest}", or accepts "')
+    with pytest.raises(sync.SyncError, match="requires-python must be one of"):
+        sync.python_versions(synced)
+
+    assert sync.sync(synced) == ["pyproject.toml"]
+    assert pyproject_of(synced)["project"]["requires-python"] == newest
+
+
+def test_core_sets_the_newest_python() -> None:
+    """The requires-python sync writes is the newest version jetstream supports."""
+    assert sync.expected(("core",)).pyproject_keys[sync.REQUIRES_PYTHON_KEY] == f"=={sync.PYTHONS[-1]}.*"
+
+
+def test_jetstream_itself_is_on_every_supported_python() -> None:
+    """The jetstream repo's own requires-python allows every supported version, so each repo can install it and jetstream lint tests it on each."""
+    assert sync.python_versions(ROOT) == sync.PYTHONS
 
 
 def test_a_repo_can_add_keys_to_jetstreams_tables(synced: Path) -> None:

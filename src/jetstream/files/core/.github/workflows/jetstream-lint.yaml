@@ -1,12 +1,14 @@
 ---
 # Written by `jetstream sync` (core pack); don't edit.
 #
-# One job, "jetstream lint", so the org ruleset can require one stable
-# status check. It runs what a developer's git hooks run (decision 10):
-# uv sync installs jetstream's tools, then jetstream check and every
+# The checks job runs once for each Python version the repo's
+# requires-python allows. It runs what a developer's git hooks run (decision
+# 10): uv sync installs jetstream's tools, then jetstream check and every
 # pre-commit hook, the integration tests' included. Then each pack's build
-# and its checks, so a pull request that breaks them can't merge: the
-# ruleset requires this check, and no other.
+# and its checks, so a pull request that breaks them can't merge.
+#
+# The last job, "jetstream lint", passes only if every one of those did, so
+# the org ruleset can require one stable status check, whatever the versions.
 name: jetstream lint
 
 on:
@@ -23,12 +25,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint:
-    name: jetstream lint
+  python-versions:
+    name: Python versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false  # as in the checks job
+
+      - name: Install jetstream and its tools
+        run: uv sync --locked
+
+      - name: List the Python versions requires-python allows
+        id: versions
+        run: |
+          versions="$(uv run --no-sync jetstream python-versions)"
+          echo "versions=$(jq --raw-input --null-input --compact-output '[inputs]' <<< "${versions}")" >> "${GITHUB_OUTPUT}"
+
+  checks:
+    name: Python ${{ matrix.python }}
+    needs: python-versions
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+    strategy:
+      fail-fast: false  # so one run shows what fails on each version
+      matrix:
+        python: ${{ fromJSON(needs.python-versions.outputs.versions) }}
     steps:
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -45,8 +80,12 @@ jobs:
           # jetstream is distributed").
           enable-cache: false
 
+      # --python, not UV_PYTHON, which the uv commands the repo's tests run
+      # would read too. Every later step uses the .venv this makes.
       - name: Install jetstream and its tools
-        run: uv sync --locked
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: uv sync --locked --python "${PYTHON}"
 
       - name: jetstream check
         run: uv run --no-sync jetstream check
@@ -174,4 +213,23 @@ jobs:
       # site's.
       - name: Build the sdist and wheel (python pack)
         if: ${{ !cancelled() && hashFiles('.jetstream/pip-audit-ignore') != '' }}
-        run: uv build --out-dir "${RUNNER_TEMP}/uv-build"
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: uv build --python "${PYTHON}" --out-dir "${RUNNER_TEMP}/uv-build"
+
+  lint:
+    name: jetstream lint
+    needs: checks
+    # Always: GitHub takes a skipped required check as passed, and this would
+    # be skipped whenever a job before it fails.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check that every Python version passed
+        env:
+          RESULT: ${{ needs.checks.result }}
+        run: |
+          echo "checks: ${RESULT}"
+          [[ "${RESULT}" == success ]]

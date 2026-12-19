@@ -12,7 +12,8 @@ everything jetstream owns in that repo (decision 6):
 - **jetstream's pyproject.toml keys** (decision 7), from each pack's
   ``parts/<pack>/pyproject.toml``. Every other key belongs to the repo, except
   those in ``REMOVED_KEYS``, which an earlier release set: ``sync()`` deletes
-  them, and ``check()`` fails while one remains.
+  them, and ``check()`` fails while one remains. ``requires-python`` can be any
+  of ``REQUIRES_PYTHON``, so each repo takes a new Python when it's ready.
 
 ``sync()`` writes them, and ``check()`` lists how the repo differs from them.
 Neither touches anything else, such as the jetstream pin, except that jetstream
@@ -82,6 +83,25 @@ type TOMLTable = dict[str, TOMLValue]
 # A tomlkit node that holds keys: the document, a table, or a table whose parts are apart in the file.
 type TOMLContainer = Container | tomlkit.items.AbstractTable | OutOfOrderTableProxy
 
+# The Python versions jetstream supports, oldest first, with none left out.
+# core's part sets requires-python to the newest, which sync writes when a
+# repo's isn't one of REQUIRES_PYTHON (CONTRIBUTING.md, "Supported Python versions").
+PYTHONS: Final[tuple[str, ...]] = ("3.13", "3.14")
+
+
+def requires_python_choices(pythons: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
+    """Return each requires-python a repo can have, with the versions it allows: any one of ``pythons``, or any run of them."""
+    choices: dict[str, tuple[str, ...]] = {f"=={python}.*": (python,) for python in pythons}
+    for first in range(len(pythons)):
+        for last in range(first + 1, len(pythons)):
+            after: int = int(pythons[last].removeprefix("3.")) + 1
+            choices[f">={pythons[first]},<3.{after}"] = pythons[first : last + 1]
+    return choices
+
+
+REQUIRES_PYTHON_KEY: Final[KeyPath] = ("project", "requires-python")
+REQUIRES_PYTHON: Final[dict[str, tuple[str, ...]]] = requires_python_choices(PYTHONS)
+
 # The pyproject.toml keys and tables an earlier release set and this one
 # doesn't, so a repo that took that release still has them: such as a tool's
 # table, once jetstream stops running the tool. None may be a key any pack sets.
@@ -148,11 +168,10 @@ def has_own_actions(root: Path) -> bool:
     return any(not path.name.startswith(WORKFLOW_PREFIX) for path in workflows) or any((root / name).is_file() for name in ("action.yml", "action.yaml"))
 
 
-def read_packs(root: Path) -> tuple[str, ...]:
-    """Return the packs in ``root``'s ``[tool.jetstream] packs``, in PACKS order, then any pack jetstream adds itself."""
-    pyproject: Path = root / "pyproject.toml"
+def read_pyproject(root: Path) -> TOMLTable:
+    """Return ``root``'s parsed pyproject.toml, or raise SyncError if there isn't one that parses."""
     try:
-        config: TOMLTable = tomllib.loads(pyproject.read_text())
+        return tomllib.loads((root / "pyproject.toml").read_text())
     except FileNotFoundError as e:
         msg: str = f"no pyproject.toml in {root}"
         raise SyncError(msg) from e
@@ -160,6 +179,19 @@ def read_packs(root: Path) -> tuple[str, ...]:
         msg: str = f"can't parse pyproject.toml: {e}"
         raise SyncError(msg) from e
 
+
+def python_versions(root: Path) -> tuple[str, ...]:
+    """Return the Python versions ``root``'s requires-python allows, oldest first, or raise SyncError if it isn't one of REQUIRES_PYTHON."""
+    value: TOMLValue | None = subtable(read_pyproject(root), "project").get("requires-python")
+    if not isinstance(value, str) or value not in REQUIRES_PYTHON:
+        msg: str = f"pyproject.toml: {format_key(REQUIRES_PYTHON_KEY)} must be one of {', '.join(REQUIRES_PYTHON)}"
+        raise SyncError(msg)
+    return REQUIRES_PYTHON[value]
+
+
+def read_packs(root: Path) -> tuple[str, ...]:
+    """Return the packs in ``root``'s ``[tool.jetstream] packs``, in PACKS order, then any pack jetstream adds itself."""
+    config: TOMLTable = read_pyproject(root)
     value: TOMLValue | None = subtable(config, "tool", "jetstream").get("packs")
     packs: list[str] = [pack for pack in value if isinstance(pack, str)] if isinstance(value, list) else []
     if not isinstance(value, list) or len(packs) != len(value):
@@ -366,6 +398,11 @@ def format_key(path: KeyPath) -> str:
     return f"[{'.'.join(path[:-1])}] {path[-1]}" if len(path) > 1 else path[0]
 
 
+def accepted(path: KeyPath, value: TOMLValue) -> tuple[TOMLValue, ...]:
+    """Return the values a repo can have at ``path``, where jetstream sets ``value``: only that one, or any of REQUIRES_PYTHON."""
+    return tuple(REQUIRES_PYTHON) if path == REQUIRES_PYTHON_KEY else (value,)
+
+
 def removed_keys(document: tomlkit.TOMLDocument) -> list[KeyPath]:
     """Return the paths in REMOVED_KEYS that ``document`` still has."""
     return [path for path in REMOVED_KEYS if get_key(document, path)[0]]
@@ -432,9 +469,10 @@ def differences(root: Path, want: Expected) -> list[str]:
         present, actual = get_key(document, key_path)
         if not present:
             found.append(f"pyproject.toml: {format_key(key_path)} is missing; jetstream sets {tomlkit.item(value).as_string()}")
-        elif actual != value:
+        elif actual not in accepted(key_path, value):
+            others: str = "".join(f", or accepts {tomlkit.item(other).as_string()}" for other in accepted(key_path, value) if other != value)
             found.append(
-                f"pyproject.toml: {format_key(key_path)} is {tomlkit.item(actual).as_string()}; jetstream sets {tomlkit.item(value).as_string()}",
+                f"pyproject.toml: {format_key(key_path)} is {tomlkit.item(actual).as_string()}; jetstream sets {tomlkit.item(value).as_string()}{others}",
             )
     found.extend(f"pyproject.toml: {format_removed(document, path)} isn't set by this jetstream release" for path in removed_keys(document))
     return found
@@ -481,7 +519,7 @@ def sync(root: Path) -> list[str]:
         present: bool
         actual: object
         present, actual = get_key(document, key_path)
-        if not present or actual != value:
+        if not present or actual not in accepted(key_path, value):
             set_key(document, key_path, value)
     if tomlkit.dumps(document) != original:
         pyproject.write_text(tomlkit.dumps(document))

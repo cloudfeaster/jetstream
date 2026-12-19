@@ -10,7 +10,7 @@ Every workflow has a `workflow_dispatch:` trigger, next to its other triggers, s
 
 ## Timeouts
 
-Every job sets `timeout-minutes`, so a hung job fails in minutes rather than GitHub's default of 360. Use 5 for `jetstream lint` and for a Lighthouse job, which run longer, and 2 for every other job. GitHub has no workflow-wide setting, so put it on each job:
+Every job sets `timeout-minutes`, so a hung job fails in minutes rather than GitHub's default of 360. Use 5 for `jetstream lint`'s checks and for a Lighthouse job, which run longer, and 2 for every other job. GitHub has no workflow-wide setting, so put it on each job:
 
 ```yaml
 jobs:

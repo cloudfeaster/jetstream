@@ -4,7 +4,9 @@ Each case does what ``new-repo.md`` says to, with this working tree as the
 jetstream release. A new repo pins jetstream's release tag on GitHub, so the
 working tree is committed to a repo of its own and tagged as that release, and
 git fetches that repo wherever it's asked for GitHub's. uv gets a cache of its
-own, so the user's never holds this jetstream as the release.
+own, so the user's never holds this jetstream as the release. Each new repo is
+on the Python the tests run on, and ``jetstream lint`` runs them on each one
+jetstream supports.
 """
 
 import itertools
@@ -21,7 +23,7 @@ import pytest
 
 from jetstream import new_repo, sync
 
-from .test_run_scripts import LIGHTHOUSE
+from .test_run_scripts import LIGHTHOUSE, THIS_PYTHON
 
 pytestmark = pytest.mark.integration  # uv sync, and the hooks that use the network
 
@@ -114,9 +116,12 @@ def test_a_new_repo_passes_its_checks(release: Release, tmp_path: Path, packs: t
     run(repo, release.env, "git", "switch", "--quiet", "--create", "feat/start-on-jetstream")
     target: list[str] = [f"--target={TARGET}"] if "redirect" in packs else []
     run(repo, release.env, "uvx", "--from", f"git+{URL}@{TAG}", "jetstream", "new-repo", "--description", "A new repo", *(f"--pack={pack}" for pack in packs), *target)
+    pyproject: Path = repo / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace(f'requires-python = "=={sync.PYTHONS[-1]}.*"', f'requires-python = "{THIS_PYTHON}"'))
     run(repo, release.env, "uv", "sync")
     locked: list[dict[str, Any]] = tomllib.loads((repo / "uv.lock").read_text())["package"]
     assert next(package["source"] for package in locked if package["name"] == new_repo.DISTRIBUTION) == {"git": f"{URL}?tag={TAG}#{release.commit}"}  # this working tree
+    assert run(repo, release.env, ".venv/bin/python", "-c", "import sys; print('==%d.%d.*' % sys.version_info[:2])").strip() == THIS_PYTHON
     run(repo, release.env, "uv", "run", "--no-sync", "jetstream", "check")
     if "website" in packs:  # as cfg4dev.sh does
         run(repo, release.env, "npm", "install", "--package-lock-only")

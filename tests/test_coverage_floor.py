@@ -13,11 +13,11 @@ from jetstream import cli, coverage_floor, sync
 
 TODAY: Final[dt.date] = dt.date(2026, 12, 7)
 
-PYPROJECT: Final[str] = """\
+PYPROJECT: Final[str] = f"""\
 [project]
 name = "example"
 version = "0.0.0"
-requires-python = "==3.13.*"
+requires-python = "=={sync.PYTHONS[-1]}.*"
 
 [tool.jetstream]
 packs = ["core"]

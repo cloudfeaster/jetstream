@@ -9,7 +9,7 @@ description = "Shared development infrastructure for Cloudfeaster repos: one pin
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = "==3.13.*"
+requires-python = ">=3.13,<3.15"
 authors = [
     {name = "Cloudfeaster Solutions Inc."},
 ]
