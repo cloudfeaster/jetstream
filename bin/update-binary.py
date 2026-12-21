@@ -3,29 +3,37 @@
 
     bin/update-binary.py TOOL VERSION   pin TOOL to VERSION
     bin/update-binary.py TOOL           pin TOOL to its latest release
+    bin/update-binary.py --all          pin every tool that's behind to its latest release
     bin/update-binary.py --check        fail if any pin is behind its latest release, or GitHub reports a different license
     bin/update-binary.py --check -v     ... and report every tool's pinned and latest versions
 
 A release is only used once it's at least 7 days old (the cooldown, as for
 uv's exclude-newer and Dependabot), unless VERSION names it explicitly.
-SHA-256s come from the digests GitHub records for each release asset, and
-must match the checksums file the project publishes in the same release
-(the pin's `checksums`), so a bump never rests on one source.
+Each SHA-256 is of the release asset itself, downloaded from github.com, and
+must match the checksums file the project publishes in the same release (the
+pin's `checksums`).
 
-Set GITHUB_TOKEN to avoid the GitHub API's 60 requests/hour limit. An org
-with an IP allow list (aquasecurity, for trivy) refuses any token from an IP
-that isn't on its list, such as a GitHub runner's, even for a public repo
-(https://github.com/aquasecurity/trivy/issues/10567). For such a tool,
---check reads the latest release from github.com's pages instead of the API,
-and leaves its license to be checked when it's bumped, since a pinned
-version's license can't change; a bump needs the API, so run it without
-GITHUB_TOKEN there.
+A bump fails if the tool's license file (the pin's `license-file`, or LICENSE)
+isn't the same in the pinned release and the new one, so that someone reads
+it. Once they have, add --license-reviewed.
+
+A bump doesn't use the GitHub API, so it works from any IP. An org with an IP
+allow list (aquasecurity, for trivy) refuses any API token from an IP that
+isn't on its list, such as a GitHub runner's, even for a public repo
+(https://github.com/aquasecurity/trivy/issues/10567).
+
+--check does use the API: set GITHUB_TOKEN to avoid its 60 requests/hour
+limit. For a tool whose org's allow list refuses the token, it reads the
+latest release from github.com's pages instead, and leaves its license to be
+checked when it's bumped, since a pinned version's license can't change.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -40,6 +48,8 @@ from typing import TYPE_CHECKING, Final, NotRequired, TypedDict, cast
 import tomlkit
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from tomlkit.items import AbstractTable
 
 PINS_PATH: Final[Path] = Path(__file__).resolve().parent.parent / "binaries.toml"
@@ -47,19 +57,11 @@ COOLDOWN: Final[dt.timedelta] = dt.timedelta(days=7)
 API_TIMEOUT_SECONDS: Final[int] = 30
 
 
-class Asset(TypedDict):
-    """A release asset, as the GitHub API reports it."""
-
-    name: str
-    digest: NotRequired[str | None]
-
-
 class Release(TypedDict):
-    """A GitHub release, as the API reports it; from github.com's pages, only its tag and date."""
+    """A GitHub release, as the API reports it."""
 
     tag_name: str
     published_at: str
-    assets: NotRequired[list[Asset]]
 
 
 class License(TypedDict):
@@ -88,6 +90,7 @@ Pin = TypedDict(
         "repo": str,
         "license": str,
         "github-license": NotRequired[str],
+        "license-file": NotRequired[str],
         "version": str,
         "tag": str,
         "asset": str,
@@ -119,8 +122,7 @@ def github_api(path: str) -> object:
     except urllib.error.HTTPError as e:
         error: str = f"GitHub API {path}: {e.code} {e.reason}{why(e)}"
         if token and e.code == HTTPStatus.FORBIDDEN and "IP allow list" in error:
-            msg: str = f"{error}; run it without GITHUB_TOKEN"
-            raise AllowListError(msg) from e
+            raise AllowListError(error) from e
         raise UpdateError(error) from e
     except urllib.error.URLError as e:
         msg: str = f"GitHub API {path}: {e.reason}"
@@ -169,19 +171,38 @@ def is_past_cooldown(release: Release, now: dt.datetime) -> bool:
     return now - released_at(release) >= COOLDOWN
 
 
-def fetch(path: str) -> tuple[str, str]:
-    """GET a page or release asset, by its URL after https://github.com/, following redirects; return the URL it ended at, and its text."""
-    url: str = f"https://github.com/{path}"  # for messages
+@contextlib.contextmanager
+def reporting_errors(url: str) -> Generator[None]:
+    """Turn a failure to GET ``url`` into an UpdateError that names it."""
     try:
-        # The URL is written out here, not taken from url, so ruff's S310 can see it's https; bandit's B310 can't.
-        with urllib.request.urlopen(f"https://github.com/{path}", timeout=API_TIMEOUT_SECONDS) as response:  # nosec B310
-            return response.geturl(), response.read().decode()
+        yield
     except urllib.error.HTTPError as e:
         msg: str = f"{url}: {e.code} {e.reason}"
         raise UpdateError(msg) from e
-    except urllib.error.URLError as e:
-        msg: str = f"{url}: {e.reason}"
+    except OSError as e:  # a URLError, or a timeout while reading the body
+        msg: str = f"{url}: {e}"
         raise UpdateError(msg) from e
+
+
+# Each URL is written out in its urlopen call, so ruff's S310 can see it's https; bandit's B310 can't.
+
+
+def fetch(path: str) -> tuple[str, str]:
+    """GET a page or release asset, by its URL after https://github.com/, following redirects; return the URL it ended at, and its text."""
+    with reporting_errors(f"https://github.com/{path}"), urllib.request.urlopen(f"https://github.com/{path}", timeout=API_TIMEOUT_SECONDS) as response:  # nosec B310
+        return response.geturl(), response.read().decode()
+
+
+def fetch_sha256(path: str) -> str:
+    """GET a release asset, by its URL after https://github.com/, and return its SHA-256."""
+    with reporting_errors(f"https://github.com/{path}"), urllib.request.urlopen(f"https://github.com/{path}", timeout=API_TIMEOUT_SECONDS) as response:  # nosec B310
+        return hashlib.file_digest(response, "sha256").hexdigest()
+
+
+def fetch_raw(path: str) -> bytes:
+    """GET a file in a repo, by its URL after https://raw.githubusercontent.com/ (<owner>/<repo>/<tag>/<file>)."""
+    with reporting_errors(f"https://raw.githubusercontent.com/{path}"), urllib.request.urlopen(f"https://raw.githubusercontent.com/{path}", timeout=API_TIMEOUT_SECONDS) as response:  # nosec B310
+        return response.read()
 
 
 def fetch_text(path: str) -> str:
@@ -223,73 +244,84 @@ def parse_checksums(text: str) -> dict[str, str]:
     return result
 
 
-def platform_digests(pin: Pin, version: str, release: Release) -> dict[str, str]:
-    """Return each platform's SHA-256 for ``version``, checked against the project's checksums."""
-    assets: dict[str, Asset] = {asset["name"]: asset for asset in release.get("assets", [])}
+def platform_digests(pin: Pin, version: str) -> dict[str, str]:
+    """Return the SHA-256 of each platform's asset for ``version``, checked against the project's checksums."""
+    release: str = pin["tag"].format(version=version)
+    downloads: str = f"{pin['repo']}/releases/download/{release}"
     published: dict[str, dict[str, str]] = {}  # checksums file name -> its parsed contents
     result: dict[str, str] = {}
     for tag, platform_pin in pin["platforms"].items():
         asset: str = pin["asset"].format(version=version, platform=platform_pin["platform"])
-        if asset not in assets:
-            msg: str = f"release {release['tag_name']} has no asset {asset} (for {tag})"
-            raise UpdateError(msg)
-        digest: str | None = assets[asset].get("digest")
-        if not digest or not digest.startswith("sha256:"):
-            msg: str = f"GitHub has no SHA-256 digest for {asset} in release {release['tag_name']}"
-            raise UpdateError(msg)
-        sha256: str = digest.removeprefix("sha256:")
-
         checksums: str = pin["checksums"].format(version=version, asset=asset)
         if checksums not in published:
-            if checksums not in assets:
-                msg: str = f"release {release['tag_name']} has no checksums file {checksums}"
-                raise UpdateError(msg)
-            published[checksums] = parse_checksums(fetch_text(f"{pin['repo']}/releases/download/{release['tag_name']}/{checksums}"))
+            published[checksums] = parse_checksums(fetch_text(f"{downloads}/{checksums}"))
         if asset not in published[checksums]:
-            msg: str = f"{checksums} in release {release['tag_name']} has no entry for {asset}"
+            msg: str = f"{checksums} in release {release} has no entry for {asset}"
             raise UpdateError(msg)
+        sha256: str = fetch_sha256(f"{downloads}/{asset}")
         if published[checksums][asset] != sha256:
-            msg: str = f"{asset}: GitHub's digest {sha256} doesn't match {published[checksums][asset]} in {checksums}"
-            raise UpdateError(
-                msg,
-            )
+            msg: str = f"{asset}: its SHA-256 {sha256} doesn't match {published[checksums][asset]} in {checksums}"
+            raise UpdateError(msg)
         result[tag] = sha256
     return result
 
 
-def update(pins: tomlkit.TOMLDocument, tool: str, version: str | None, now: dt.datetime) -> str:
+def check_license_file(tool: str, pin: Pin, version: str) -> None:
+    """Raise UpdateError if ``tool``'s license file isn't the same in ``version`` as in the pinned version."""
+    file: str = pin.get("license-file", "LICENSE")
+    old: str = pin["tag"].format(version=pin["version"])
+    new: str = pin["tag"].format(version=version)
+    if fetch_raw(f"{pin['repo']}/{old}/{file}") != fetch_raw(f"{pin['repo']}/{new}/{file}"):
+        msg: str = (
+            f"{tool}: its license file, {file}, differs between {old} and {new}; read https://github.com/{pin['repo']}/blob/{new}/{file}, "
+            f"update its license in {PINS_PATH.name} if that changed, then run bin/update-binary.py {tool} {version} --license-reviewed"
+        )
+        raise UpdateError(msg)
+
+
+def update(pins: tomlkit.TOMLDocument, tool: str, version: str | None, now: dt.datetime, *, license_reviewed: bool = False) -> str:
     """Pin ``tool`` to ``version`` (or its latest release) in ``pins``; return a summary line."""
     if tool not in pins:
         msg: str = f"no tool {tool} in {PINS_PATH.name}; tools are {', '.join(pins)}"
         raise UpdateError(msg)
     table: AbstractTable = cast("AbstractTable", pins[tool])  # edited in place, to keep binaries.toml's layout
     pin: Pin = cast("Pin", table.unwrap())
-    release: Release
     if version is None:
-        release = cast("Release", github_api(f"repos/{pin['repo']}/releases/latest"))
+        release: Release = latest_release_from_web(pin["repo"])
         version = version_from_tag(pin["tag"], release["tag_name"])
         if not is_past_cooldown(release, now):
             msg: str = f"{tool} {version} was released {released_at(release):%Y-%m-%d}, under {COOLDOWN.days} days ago; wait, or name the version to pin it anyway"
             raise UpdateError(
                 msg,
             )
-    else:
-        tag: str = pin["tag"].format(version=version)
-        release = cast("Release", github_api(f"repos/{pin['repo']}/releases/tags/{tag}"))
 
-    digests: dict[str, str] = platform_digests(pin, version, release)
-    # The nightly --check can't compare the license of a tool whose org has an IP allow list, so a bump does.
-    changed: str | None = license_change(tool, pin)
-    if changed:
-        raise UpdateError(changed)
+    if not license_reviewed:
+        check_license_file(tool, pin, version)
+    digests: dict[str, str] = platform_digests(pin, version)
     old_version: str = pin["version"]
     table["version"] = version
     platforms: AbstractTable = cast("AbstractTable", table["platforms"])
     for tag, sha256 in digests.items():
         cast("AbstractTable", platforms[tag])["sha256"] = sha256
     if old_version == version:
-        return f"{tool} {version}: already pinned; SHA-256s match GitHub's digests and the project's checksums"
+        return f"{tool} {version}: already pinned; its assets' SHA-256s match the project's checksums"
     return f"{tool}: {old_version} -> {version}"
+
+
+def update_all(pins: tomlkit.TOMLDocument, now: dt.datetime) -> tuple[list[str], list[str]]:
+    """Pin every tool that's behind a release past the cooldown to it; return a summary line for each, and a line for each tool that failed."""
+    updated: list[str] = []
+    failed: list[str] = []
+    for tool, pin in cast("dict[str, Pin]", pins.unwrap()).items():
+        try:
+            release: Release = latest_release_from_web(pin["repo"])
+            latest: str = version_from_tag(pin["tag"], release["tag_name"])
+            if latest != pin["version"] and is_past_cooldown(release, now):
+                updated.append(update(pins, tool, latest, now))
+        except UpdateError as e:
+            # Bump the other tools anyway, so one failure doesn't hold them back.
+            failed.append(f"{tool}: couldn't update: {str(e).removeprefix(f'{tool}: ')}")
+    return updated, failed
 
 
 def license_change(tool: str, pin: Pin) -> str | None:
@@ -356,22 +388,32 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line."""
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if any pin is behind its latest release, or GitHub reports a different license")
+    parser.add_argument("--all", action="store_true", help="update every tool that's behind its latest release; if one fails, still update the others")
+    parser.add_argument("--license-reviewed", action="store_true", help="with TOOL, update it even though its license file changed, because you've read it")
     parser.add_argument("-v", "--verbose", action="store_true", help="with --check, report every tool, not just outdated ones")
     parser.add_argument("tool", nargs="?", help="the tool to update")
     parser.add_argument("version", nargs="?", help="the version to pin (default: the latest release)")
     args: argparse.Namespace = parser.parse_args(argv)
-    if args.check == bool(args.tool):
-        parser.error("give either --check or a TOOL")
+    if [args.check, args.all, bool(args.tool)].count(True) != 1:
+        parser.error("give one of --check, --all or a TOOL")
+    if args.license_reviewed and not args.tool:
+        parser.error("--license-reviewed needs a TOOL")
 
     now: dt.datetime = dt.datetime.now(dt.UTC)
     pins: tomlkit.TOMLDocument = tomlkit.parse(PINS_PATH.read_text())
+    failed: list[str] = []
     try:
         if args.check:
             stale: list[str] = check(pins, now, verbose=args.verbose)
             for line in stale:
                 sys.stderr.write(line + "\n")
             return 1 if stale else 0
-        sys.stdout.write(update(pins, args.tool, args.version, now) + "\n")
+        lines: list[str]
+        if args.all:
+            lines, failed = update_all(pins, now)
+        else:
+            lines = [update(pins, args.tool, args.version, now, license_reviewed=args.license_reviewed)]
+        sys.stdout.writelines(line + "\n" for line in lines)
     except UpdateError as e:
         sys.stderr.write(f"*** {e}\n")
         return 1
@@ -379,7 +421,9 @@ def main(argv: list[str] | None = None) -> int:
     # Only write a change: binaries.toml is a uv cache key, so writing it rebuilds jetstream.
     if updated != PINS_PATH.read_text():
         PINS_PATH.write_text(updated)
-    return 0
+    for line in failed:
+        sys.stderr.write(f"*** {line}\n")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

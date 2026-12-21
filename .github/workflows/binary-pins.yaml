@@ -1,11 +1,15 @@
 ---
-# Fails when a binary tool pinned in binaries.toml (mado, d2, gitleaks,
-# trivy, jq) is behind a release that's cleared the 7-day cooldown, since
-# Dependabot can't see those pins. GitHub emails a failed run to whoever
-# last changed the schedule below; bump the pin with
-# `bin/update-binary.py <tool>` (CONTRIBUTING.md "Keeping the binary tools
-# current"). Not named jetstream-*.yaml: jetstream syncs itself, and sync
-# deletes any jetstream-* workflow the release doesn't ship.
+# Every night, bumps the binary tools pinned in binaries.toml (mado, d2,
+# gitleaks, trivy, jq, lychee) that are behind a release that's cleared the
+# 7-day cooldown, since Dependabot can't see those pins, and opens the result
+# as a pull request on the binary-pins/update branch
+# (bin/update-binary-pins.sh). It fails if a tool can't be bumped, such as when
+# its license file changed (CONTRIBUTING.md "Keeping the binary tools
+# current"). Pushes with GITHUB_TOKEN start no workflows, so jetstream lint
+# wouldn't run on the pull request: this runs as the org's jetstream update
+# App, as jetstream-update.yaml does. Not named jetstream-*.yaml: jetstream
+# syncs itself, and sync deletes any jetstream-* workflow the release doesn't
+# ship.
 name: binary pins
 
 on:
@@ -20,16 +24,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: binary pins are current
+  update:
+    name: binary pins
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    # The App's private key is a secret of this environment, which only main
+    # can deploy to.
+    environment: jetstream-update
     permissions:
       contents: read
     steps:
+      - name: Get a token for the jetstream update App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.JETSTREAM_UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JETSTREAM_UPDATE_APP_PRIVATE_KEY }}
+          # Only this repo, and only what the update needs, even if the App is given more.
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          # The script commits through the API, not with git push.
           persist-credentials: false
 
       - name: Install uv
@@ -42,7 +60,7 @@ jobs:
       - name: Install jetstream's dev environment
         run: uv sync --locked
 
-      - name: Check every binary pin is current
+      - name: Bump the binary pins
         env:
-          GITHUB_TOKEN: ${{ github.token }}  # the API allows 60 requests an hour without one
-        run: uv run --no-sync bin/update-binary.py --check --verbose
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: uv run --no-sync bin/update-binary-pins.sh
