@@ -30,14 +30,18 @@ Follow [dev-workflow.md](.jetstream/docs/core/dev-workflow.md): branch, commit s
 
 ## Keeping the binary tools current
 
-Dependabot keeps jetstream's Python dependencies and actions current, but it can't see the binary tools pinned in `binaries.toml`. The `binary pins` workflow checks them every night with `bin/update-binary.py --check --verbose`, which reports every pin (its version, the latest release and whether that is still in the cooldown) and fails when a pin is behind a release that's at least 7 days old. To bump one:
+Dependabot keeps jetstream's Python dependencies and actions current, but it can't see the binary tools pinned in `binaries.toml`. The `binary pins` workflow bumps them instead: every night, it runs `bin/update-binary-pins.sh`, which bumps each tool that's behind a release at least 7 days old, and opens one `fix:` pull request for them all, on the `binary-pins/update` branch, or updates the open one. Review it like a Dependabot one: a new mado or gitleaks can add rules that fail `jetstream lint`. Don't push to the branch, since the workflow resets it. Once there's nothing to bump, it closes the pull request. It runs as the jetstream update App, as `jetstream-update.yaml` does, so the pull request's author is that App.
+
+To bump one by hand:
 
 ```bash
 bin/update-binary.py <tool>             # its latest release past the cooldown
 bin/update-binary.py <tool> <version>   # a named version, even inside the cooldown
 ```
 
-It updates the version and every platform's SHA-256 in `binaries.toml`, after checking GitHub's digests against the checksums file the project publishes, and that GitHub reports the license the pin records. For trivy, run it without `GITHUB_TOKEN`: its org's IP allow list refuses a token from an IP that isn't on it. Commit it as a `fix:`, so the bump is released.
+It updates the version and every platform's SHA-256 in `binaries.toml`, after downloading each asset and checking its hash against the checksums file the project publishes. Commit it as a `fix:`, so the bump is released. `bin/update-binary.py --check --verbose` reports every pin without changing any.
+
+A bump fails if the tool's license file differs between the pinned version and the new one, and the workflow then fails every night, naming the tool, though it still bumps the others. Read the new file: a new year in a copyright notice is harmless, but a new license has to be one licensing.md allows for a development tool, and goes in the pin's `license`. Then bump it by hand, with the command the failure gives, which ends in `--license-reviewed`.
 
 ## Keeping the Node tools current
 
@@ -92,7 +96,7 @@ Every tool jetstream installs is a development tool, so it may have any open-sou
 
 - **every Python package** that a pack's extra installs, with its dependencies, using its installed metadata: its SPDX license expression, or, if it has none, its license classifiers (`OPEN_SOURCE_CLASSIFIERS`);
 - **every Node package** in `src/jetstream/node/*/package-lock.json`;
-- **every binary** in `binaries.toml`, by its `license`. Bumping one with `bin/update-binary.py` fails if GitHub reports a different license for the tool's repo, and so does the `binary pins` workflow's `--check`, except for a tool whose org has an IP allow list (trivy's), which refuses the workflow's token: `--check` then reads the latest release from github.com's pages, and leaves the license to the bump;
+- **every binary** in `binaries.toml`, by its `license`. Bumping one, by hand or in the `binary pins` workflow, fails if the tool's license file changed since the pinned version ([Keeping the binary tools current](#keeping-the-binary-tools-current)). `bin/update-binary.py --check` also fails if GitHub reports a different license for the tool's repo, except for a tool whose org has an IP allow list that refuses the token (trivy's);
 - **what's bundled inside a package**, under a license of its own, which no metadata shows. It's recorded by hand in `dev-tool-licenses.toml`'s `[bundled]`, such as the GPL ShellCheck binary in `shellcheck-py`'s wheels.
 
 When you add a tool, check what its wheels contain and record anything bundled. A license that isn't on the list fails until someone reviews it. If it's open source, add it to the list. A missing one, one that isn't an SPDX expression, or an AGPL one goes in `[reviewed]` instead, with a comment saying why it's allowed.
