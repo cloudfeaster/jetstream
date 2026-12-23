@@ -81,15 +81,17 @@ if [[ -n "${site}" ]]; then
     # the site's own absolute and scheme-relative links are checked against
     # dist/, not the deployed site (with the regex metacharacters in site
     # escaped, such as an IPv6 host's brackets)
-    site_regex="$(regex_escape "${site}")"
+    site_regex="$(set -e && regex_escape "${site}")"
     remap+=(--remap "^${site_regex}/ file://${root}/")
     remap+=(--remap "^file://${site_regex#*://}/ file://${root}/")
 fi
 # a link inside the site stays as it is; one that went up past the root
 # into the .up folders is put back at the root; one that went up past all 16
 # fails
-remap+=(--remap "^file://$(regex_escape "${root}")(/|\$) file://${root}/")
-remap+=(--remap "^file://$(regex_escape "${tmp}")(/\\.up)*(/|\$) file://${root}/")
+root_regex="$(set -e && regex_escape "${root}")"
+tmp_regex="$(set -e && regex_escape "${tmp}")"
+remap+=(--remap "^file://${root_regex}(/|\$) file://${root}/")
+remap+=(--remap "^file://${tmp_regex}(/\\.up)*(/|\$) file://${root}/")
 remap+=(--remap "^file:/// file://${root}/.above-the-sites-root/")
 scheme="${site%%://*}"
 remap+=(--remap "^file://([^/]+)/ ${scheme:-https}://\$1/")

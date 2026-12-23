@@ -43,8 +43,8 @@ while IFS= read -r -d '' svg_file; do
         echo "${output}" >&2
         exit 1
     fi
-    committed="$(canonical "${svg_file}")"
-    generated="$(canonical "${work_dir}/generated.svg")"
+    committed="$(set -e && canonical "${svg_file}")"
+    generated="$(set -e && canonical "${work_dir}/generated.svg")"
     if [[ "${committed}" != "${generated}" ]]; then
         echo "Stale SVG: ${svg_file} doesn't match what ${d2_file} compiles to; run run-d2-compile.sh" >&2
         stale=$((stale + 1))
