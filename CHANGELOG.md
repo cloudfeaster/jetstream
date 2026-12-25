@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.7.0](https://github.com/cloudfeaster/jetstream/compare/v1.6.0...v1.7.0) (2026-12-25)
+
+
+### Features
+
+* open a pull request for a stale binary pin ([#255](https://github.com/cloudfeaster/jetstream/issues/255)) ([0b34001](https://github.com/cloudfeaster/jetstream/commit/0b34001e213effee18c5aca4cd4802c5e288d047))
+
+
+### Bug Fixes
+
+* use domutils 4.1.2 in a new website, for six CVEs ([#261](https://github.com/cloudfeaster/jetstream/issues/261)) ([26b9a59](https://github.com/cloudfeaster/jetstream/commit/26b9a591416fe3adb410526044555cb6944c6f49))
+
+
+### Dependencies
+
+* **deps-dev:** Bump astro ([#253](https://github.com/cloudfeaster/jetstream/issues/253)) ([8a526d9](https://github.com/cloudfeaster/jetstream/commit/8a526d94a2b16ee75e70a5c75ee56ab5f99c69bb))
+* **deps-dev:** Bump astro ([#258](https://github.com/cloudfeaster/jetstream/issues/258)) ([fca721c](https://github.com/cloudfeaster/jetstream/commit/fca721c82346c15f1bfa526ef2cc0ebee3d531eb))
+* **deps:** Bump filelock ([#252](https://github.com/cloudfeaster/jetstream/issues/252)) ([e8b17c5](https://github.com/cloudfeaster/jetstream/commit/e8b17c5bf0f32f960dbfe79d93e1d08440a29c8d))
+* **deps:** Bump filelock ([#256](https://github.com/cloudfeaster/jetstream/issues/256)) ([280a8fa](https://github.com/cloudfeaster/jetstream/commit/280a8fa9bb0b98be9db0d68f32104788b2c13a60))
+* **deps:** Bump googleapis/release-please-action ([#257](https://github.com/cloudfeaster/jetstream/issues/257)) ([1061a5e](https://github.com/cloudfeaster/jetstream/commit/1061a5e9264f7e236ec1b01244926831060baa65))
+* **deps:** Bump shellcheck-py from 0.11.0.1 to 0.12.0.1 in the version-updates group ([#259](https://github.com/cloudfeaster/jetstream/issues/259)) ([442c9f2](https://github.com/cloudfeaster/jetstream/commit/442c9f2991de44cb4a5813408ca6e3f0bf6c7877))
+* **deps:** Bump the version-updates group across 2 directories with 1 update ([#260](https://github.com/cloudfeaster/jetstream/issues/260)) ([bcb414a](https://github.com/cloudfeaster/jetstream/commit/bcb414a7bcdcb66b806e701911ba8014bc48a145))
+* **deps:** Bump the version-updates group with 2 updates ([#262](https://github.com/cloudfeaster/jetstream/issues/262)) ([329efce](https://github.com/cloudfeaster/jetstream/commit/329efcef1d89b6537a002e15ed36a235b39a12ed))
+
 ## [1.6.0](https://github.com/cloudfeaster/jetstream/compare/v1.5.1...v1.6.0) (2026-12-19)
 
 
