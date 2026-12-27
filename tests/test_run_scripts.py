@@ -197,6 +197,67 @@ def test_json_lint_skips_jsonlintignore_patterns(repo: Path, run: Run) -> None:
     assert run(repo, "run-json-lint.sh").returncode == 0
 
 
+# --- forbid-file-types
+
+
+def test_forbid_file_types_names_each_tracked_file(repo: Path, run: Run) -> None:
+    """Tracked files of jetstream's types and the repo's own fail, each named, except those allowed; an untracked one passes."""
+    config: str = '[tool.jetstream.forbid-file-types]\nextend = ["*.feather"]\nallow = ["tests/fixtures/*.csv"]\n'
+    add(repo, {"pyproject.toml": config, "tests/fixtures/ok.csv": "a\n", "docs/My REPORT.PDF": "x", "x.feather": "x"})
+    (repo / "untracked.csv").write_text("a\n")
+    result: subprocess.CompletedProcess[str] = run(repo, "run-forbid-file-types.sh")
+    assert result.returncode == 1
+    named: list[str] = [line for line in result.stderr.splitlines() if line.startswith("Forbidden file type: ")]
+    assert named == ["Forbidden file type: docs/My REPORT.PDF", "Forbidden file type: x.feather"]
+    assert "[tool.jetstream.forbid-file-types] allow" in result.stderr
+
+
+def test_forbid_file_types_scans_the_history(repo: Path, run: Run) -> None:
+    """Each commit that added or changed a data file is named, a merge's own change included, until each has an exception; deleting the file isn't enough."""
+
+    def commit(message: str) -> str:
+        """Commit everything in ``repo`` and return the commit's SHA."""
+        git(repo, "add", "--all")
+        git(repo, "commit", "--quiet", "--message", message)
+        return git(repo, "rev-parse", "HEAD").strip()
+
+    def found() -> set[str]:
+        """Return the lines the script names files in, checking its exit status agrees."""
+        result: subprocess.CompletedProcess[str] = run(repo, "run-forbid-file-types.sh")
+        lines: set[str] = {line for line in result.stderr.splitlines() if line.startswith("Forbidden file type")}
+        assert result.returncode == (1 if lines else 0), result.stderr
+        return lines
+
+    (repo / "old é.csv").write_text("1\n")
+    first: str = commit("root")
+    main: str = git(repo, "symbolic-ref", "--short", "HEAD").strip()
+    git(repo, "switch", "--quiet", "--create", "side")
+    (repo / "side.csv").write_text("1\n")
+    side: str = commit("side")
+    git(repo, "switch", "--quiet", main)
+    (repo / "old é.csv").write_text("2\n")
+    changed: str = commit("change")
+    git(repo, "merge", "--quiet", "--no-commit", "--no-ff", "side")
+    (repo / "merge.csv").write_text("1\n")
+    merge: str = commit("merge")
+    for path in repo.glob("*.csv"):
+        path.unlink()
+    commit("delete them all")
+
+    pairs: list[tuple[str, str]] = [(first, "old é.csv"), (side, "side.csv"), (changed, "old é.csv"), (merge, "merge.csv")]
+    assert found() == {f"Forbidden file type in the history: commit {sha}: {path}" for sha, path in pairs}
+
+    exceptions: str = "".join(f'[[tool.jetstream.forbid-file-types.history]]\ncommit = "{sha}"\npath = "{path}"\nreason = "made up"\n' for sha, path in pairs)
+    (repo / "pyproject.toml").write_text(exceptions)
+    assert found() == set()
+
+
+def test_forbid_file_types_passes_without_data_files(repo: Path, run: Run) -> None:
+    """A repo with no data files, and no settings, passes."""
+    add(repo, {"README.md": "# Title\n"})
+    assert run(repo, "run-forbid-file-types.sh").returncode == 0
+
+
 # --- mado
 
 

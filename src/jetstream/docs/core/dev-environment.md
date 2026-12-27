@@ -80,6 +80,7 @@ The pre-commit hooks, which CI also runs (`pre-commit run --all-files`), all cal
 |---|---|
 | `jetstream-check` | the files jetstream owns are what it writes |
 | `no-commit-to-branch` | you aren't committing on `main` |
+| `forbid-file-types` | no data files, such as PDFs, spreadsheets, CSVs and databases, are tracked or in the git history (see [Data files](#data-files)) |
 | `lockfile` | `uv.lock` matches `pyproject.toml` |
 | `yamllint`, `json-lint`, `mado`, `shellcheck` | YAML, JSON ([json.md](json.md)), Markdown ([markdown.md](markdown.md)) and shell scripts |
 | `shfmt` | how shell scripts are formatted: 4-space indents and indented `case` items; it shows a diff, and `run-shfmt.sh --write` rewrites the scripts to match |
@@ -104,6 +105,38 @@ A slow test, such as one that needs the network, is marked `@pytest.mark.integra
 A test that's only practical with a GPU, such as one that runs an ML model on real photos, is marked `@pytest.mark.gpu` as well as `integration`. Mark it because it's slow without a GPU, not just because it uses a model: a test that runs a model on a tiny blank image takes a few seconds on a CPU, and stays unmarked. `run-integration-tests.sh` runs the `gpu` tests only where `nvidia-smi -L` sees an Nvidia GPU. Elsewhere, such as on GitHub's runners, it leaves them out and says so (`no GPU found`), so a broken driver can't quietly skip the tests that matter most. Any other GPU counts as none. The `gpu` tests all run in one worker, one at a time, so they don't run each other out of GPU memory, while the other tests run in the rest. An unmarked test that uses the GPU can still run at the same time as one of them.
 
 After the hooks, the `jetstream-lint.yaml` workflow builds what each pack builds, and checks the result, such as the python pack's wheel and the website pack's site (see each pack's docs), since `jetstream lint` is the one check a pull request must pass.
+
+## Data files
+
+The `forbid-file-types` hook fails if git tracks a data file, or a commit in the branch's history ever added or changed one, because one can hold real customer or account data, or belong to a published dataset ([licensing.md](licensing.md#third-party-data)). In every repo, it forbids `*.pdf`, `*.db`, `*.sqlite`, `*.sqlite3`, `*.xlsx`, `*.xls`, `*.ods`, `*.csv` and `*.parquet`, in any folder and whatever their case. A repo can add to that list, and allow files by path, but can't take a type off it:
+
+```toml
+[tool.jetstream.forbid-file-types]
+extend = ["*.feather"]              # also forbidden in this repo
+allow = ["tests/fixtures/*.csv"]    # exceptions, by path
+```
+
+- **`extend`** takes globs that match a file's name, as jetstream's do. If other repos should forbid the type too, open a jetstream issue as well.
+- **`allow`** takes globs that match a file's whole path from the repo's root, upper and lower case included, whichever list its type is on. `*` stays within one folder, and `**` is any number of them: `tests/**/*.csv`. Allow only files that are safe to publish, such as made-up test fixtures.
+
+Both apply to the history too. `jetstream check` fails on any other key but `history` (below), or a value that isn't a list of globs.
+
+### Data files in the history
+
+Deleting a data file leaves it in the commits that had it, where anyone who can clone the repo can still get it. So the hook names each commit and path until one of these is done:
+
+- **The commits are only on your branch**: take the file out of them, such as with `git rebase -i`, and force-push the branch. GitHub may keep the old commits of a pull request, so treat real data that was pushed as exposed.
+- **They're on `main`, and the file holds real data**, such as anything about a person, an account or a customer: rewrite the history, which takes an org owner. It changes SHAs, removes signatures and makes everyone clone again, and it can't take back copies people already have, so read [rewriting-history.md](rewriting-history.md) first: it has the implications and the steps.
+- **They're on `main`, and the file is harmless**: add an exception. Use these sparingly: an exception records that someone read the file and why it can stay, and removes nothing.
+
+```toml
+[[tool.jetstream.forbid-file-types.history]]
+commit = "0123456789abcdef0123456789abcdef01234567"
+path = "data/sample.csv"
+reason = "made-up data; reviewed 2026-12-27"
+```
+
+An exception covers one path in one commit, by its full SHA, so a file that several commits changed needs one for each, and a new file at the same path still fails. All three keys are needed. Don't use `allow` for a deleted file, since that would let a new one in. Don't except a commit that's only on your branch either: a squash merge gives it a new SHA.
 
 ## Vulnerabilities
 

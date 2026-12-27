@@ -24,6 +24,14 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # always_run, because the repo's own types aren't known here
+      - id: forbid-file-types
+        name: no data files (PDF, CSV, SQLite, ...)
+        entry: run-forbid-file-types.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: lockfile
         name: uv.lock is up to date
         entry: uv lock --check

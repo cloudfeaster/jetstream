@@ -49,8 +49,8 @@ NAME: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0
 # A URL or email address, not already in <> or a link's (), up to the punctuation that ends a sentence around it.
 BARE_URL: Final[re.Pattern[str]] = re.compile(r"(?<![<(])(?:https?://[^\s<>]*[^\s<>.,;:!?)'\"]|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b)")
 
-# Docs for setting an org or a repo up, not for working in one, so CLAUDE.md doesn't import them.
-SETUP_DOCS: Final[frozenset[str]] = frozenset({"adopting.md", "dependabot-alerts.md", "jetstream-update.md", "new-repo.md", "org-setup.md"})
+# Docs for setting an org or a repo up, or for a rare repair, not for everyday work in one, so CLAUDE.md doesn't import them.
+SETUP_DOCS: Final[frozenset[str]] = frozenset({"adopting.md", "dependabot-alerts.md", "jetstream-update.md", "new-repo.md", "org-setup.md", "rewriting-history.md"})
 FIRST_DOC: Final[str] = "behavioral-guidelines.md"
 
 
