@@ -49,7 +49,7 @@ How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo
     pre-commit run --all-files
     ```
 
-    Fix what they find. Each finding is a real one, but a genuine false positive goes in `.gitleaksignore` or `.trivyignore`.
+    Fix what they find. Each finding is a real one, but a genuine false positive goes in `.gitleaksignore` or `.trivyignore`. The `forbid-file-types` hook also finds data files deleted long ago, which are still in the history: see [dev-environment.md](dev-environment.md#data-files-in-the-history).
 
 1. **Point the docs at jetstream's.** `CONTRIBUTING.md` links to `.jetstream/docs/`, and `CLAUDE.md` imports the docs Claude should follow:
 

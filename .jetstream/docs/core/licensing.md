@@ -54,7 +54,7 @@ A dependency that needs an exception is a decision for jetstream, not for one re
 
 ## Third-party data
 
-A data file from a published dataset is never committed, whatever its license. A script builds it, it's gitignored, and code that needs it fails with a message saying how to build it. Tests use a small stand-in instead. The dataset's credit goes in the README next to the code that uses it.
+A data file from a published dataset is never committed, whatever its license. A script builds it, it's gitignored, and code that needs it fails with a message saying how to build it. Tests use a small stand-in instead. The dataset's credit goes in the README next to the code that uses it. The `forbid-file-types` hook stops the common types of data file from being committed, and finds those already in the history ([dev-environment.md](dev-environment.md#data-files)).
 
 ## The repo's own licenses
 
