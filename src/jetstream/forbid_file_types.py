@@ -189,7 +189,7 @@ def main(root: Path, tracked: bytes, history: bytes) -> int:
         sys.stderr.write(f"Forbidden file type in the history: commit {commit}: {path}\n")
     if before:
         sys.stderr.write(
-            f"*** the commits above still hold data files, even any deleted since: rewrite your branch if they're only on it, and see {DOCS} (Data files in the history) if they're on main\n",
+            f"*** the commits above still hold data files, even any deleted since: rewrite your branch if they're only on it, and see {DOCS} (Data files in the history) if they're on main: rewriting-history.md, beside it, says how to rewrite main\n",
         )
     return 1 if now or before else 0
 

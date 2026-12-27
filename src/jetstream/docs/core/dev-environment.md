@@ -126,7 +126,7 @@ Both apply to the history too. `jetstream check` fails on any other key but `his
 Deleting a data file leaves it in the commits that had it, where anyone who can clone the repo can still get it. So the hook names each commit and path until one of these is done:
 
 - **The commits are only on your branch**: take the file out of them, such as with `git rebase -i`, and force-push the branch. GitHub may keep the old commits of a pull request, so treat real data that was pushed as exposed.
-- **They're on `main`, and the file holds real data**, such as anything about a person, an account or a customer: rewrite the history. The org's rulesets block force-pushes to `main`, so an org owner has to lift that first. Rewritten commits lose their signatures and get new SHAs, everyone clones again, and GitHub Support has to purge the old commits that pull requests still reach.
+- **They're on `main`, and the file holds real data**, such as anything about a person, an account or a customer: rewrite the history, which takes an org owner. It changes SHAs, removes signatures and makes everyone clone again, and it can't take back copies people already have, so read [rewriting-history.md](rewriting-history.md) first: it has the implications and the steps.
 - **They're on `main`, and the file is harmless**: add an exception. Use these sparingly: an exception records that someone read the file and why it can stay, and removes nothing.
 
 ```toml
