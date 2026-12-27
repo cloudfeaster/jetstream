@@ -4,7 +4,7 @@
 # other, or a range of them, instead (sync.py's REQUIRES_PYTHON).
 
 [project]
-requires-python = "==3.14.*"
+requires-python = "==3.15.*"
 
 [tool.uv]
 required-version = ">=0.13.5"

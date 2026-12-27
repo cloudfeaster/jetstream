@@ -22,17 +22,17 @@ If `uv sync` fails, it skips the rest; if another step fails, the rest still run
 
 ## Python version
 
-jetstream supports more than one Python version at a time, now 3.13 and 3.14, so each repo moves to a new one when its dependencies are ready. `requires-python` in `pyproject.toml` says which the repo is on:
+jetstream supports more than one Python version at a time, now 3.13, 3.14 and 3.15, so each repo moves to a new one when its dependencies are ready. `requires-python` in `pyproject.toml` says which the repo is on:
 
 ```toml
 [project]
-requires-python = "==3.14.*"
+requires-python = "==3.15.*"
 ```
 
 It's one of:
 
-- **one version**, such as `==3.14.*`: right for most repos, such as an app or a website, which only ever runs on one;
-- **a range**, such as `>=3.13,<3.15`: for a package that others install on different versions. It names its upper limit, and is written exactly like that, without spaces.
+- **one version**, such as `==3.15.*`: right for most repos, such as an app or a website, which only ever runs on one;
+- **a range**, such as `>=3.13,<3.16`: for a package that others install on different versions. It names its upper limit, and is written exactly like that, without spaces.
 
 `jetstream sync` leaves any of these as it is, and replaces anything else with the newest version. `jetstream lint` runs every check on each version `requires-python` allows, and passes only if they all pass. Locally, the hooks run only on the version `.venv` has; `uv sync --python 3.13` switches it. `jetstream python-versions` prints the list.
 
