@@ -41,3 +41,8 @@ rules = [
   "MD046",
   "MD047",
 ]
+
+# Nested bullets are indented 4 spaces. It's mado's default, but markdownlint's
+# is 2, so .vscode/settings.json sets it too.
+[lint.md007]
+indent = 4
