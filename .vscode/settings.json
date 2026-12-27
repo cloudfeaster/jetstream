@@ -15,7 +15,7 @@
         "MD004": true,
         "MD005": true,
         "MD006": true,
-        "MD007": true,
+        "MD007": { "indent": 4 },
         "MD009": true,
         "MD010": true,
         "MD012": true,

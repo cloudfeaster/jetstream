@@ -18,7 +18,7 @@ def jsonc(text: str) -> Any:  # noqa: ANN401 (any JSON value)
 
 
 def test_markdownlint_extension_checks_the_same_rules_as_mado() -> None:
-    """VS Code's markdownlint extension turns every rule off but those mado.toml lists, so the editor shows what the mado hook enforces."""
+    """VS Code's markdownlint extension turns every rule off but those mado.toml lists, with the same options, so the editor shows what the mado hook enforces."""
     settings: dict[str, Any] = jsonc((FILES / ".vscode" / "settings.json").read_text())
-    rules: list[str] = tomllib.loads((FILES / "mado.toml").read_text())["lint"]["rules"]
-    assert settings["markdownlint.config"] == {"default": False} | dict.fromkeys(rules, True)
+    lint: dict[str, Any] = tomllib.loads((FILES / "mado.toml").read_text())["lint"]
+    assert settings["markdownlint.config"] == {"default": False} | {rule: lint.get(rule.lower(), True) for rule in lint["rules"]}
