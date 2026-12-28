@@ -24,7 +24,7 @@ jobs:
     # Not a larger runner, such as macos-latest-xlarge: those aren't free,
     # even for a public repo.
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
