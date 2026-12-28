@@ -40,7 +40,7 @@ gh auth refresh -h github.com -r admin:org
 
 ## 1. Require 2FA
 
-Every member and outside collaborator must have two-factor authentication, so a stolen password alone isn't enough to act as a member: **Settings → Authentication security → Require two-factor authentication**. Only the UI can turn this on. Turning it on blocks members without 2FA from the org's resources until they enable it, and removes outside collaborators without it, bots and service accounts included, so first check who that would be:
+Requiring two-factor authentication of every member and outside collaborator improves the org's security, because a stolen password alone is then not enough to act as a member: **Settings → Authentication security → Require two-factor authentication**. Only the UI can turn this on. Turning it on blocks members without 2FA from the org's resources until they enable it, and removes outside collaborators without it, bots and service accounts included, so first check who that would be:
 
 ```bash
 gh api 'orgs/<org>/members?filter=2fa_disabled' --paginate --jq '.[].login'
@@ -49,8 +49,8 @@ gh api 'orgs/<org>/outside_collaborators?filter=2fa_disabled' --paginate --jq '.
 
 ## 2. Limit what members can do
 
-- **Base permission "No permission"** (**Settings → Member privileges**). Members get access to a repo only when it's granted, per repo or per team. Give non-technical members Triage or Write at most, never Maintain or Admin, so their compromised account can't change a repo's settings or secrets.
-- **Only owners create repos** (same page, **Repository creation**: untick **Public** and **Private**). A member who creates a repo is its admin, which gets around the base permission, and a public repo created by mistake publishes whatever is pushed to it.
+- **Set the base permission to "No permission"** (**Settings → Member privileges**), so members get access to a repo only when it's granted, per repo or per team. It's also safer to give non-technical members Triage or Write at most, rather than Maintain or Admin, so their compromised account can't change a repo's settings or secrets.
+- **Let only owners create repos** (same page, **Repository creation**: untick **Public** and **Private**). A member who creates a repo is its admin, which gets around the base permission, and a public repo created by mistake publishes whatever is pushed to it.
 
 ```bash
 gh api -X PATCH orgs/<org> -f default_repository_permission=none \
@@ -59,12 +59,12 @@ gh api -X PATCH orgs/<org> -f default_repository_permission=none \
 
 ## 3. Restrict GitHub Actions
 
-In **Settings → Actions → General**:
+These settings limit what a compromised action or workflow can do. In **Settings → Actions → General**:
 
 - **Allow only selected actions:** actions written by GitHub, actions in the org's own repos, and an allowlist of third-party actions. Leave out actions by verified creators, so a third-party action only runs if someone added it on purpose. jetstream's workflows use one third-party action, `astral-sh/setup-uv`; the rest are GitHub's.
 - **Require actions to be pinned to a full commit SHA**, so an action's owner, or anyone who compromises them, can't repoint a tag at different code ([github-actions.md](github-actions.md)).
-- **Workflow permissions: Read repository contents and packages permissions**, and **Allow GitHub Actions to create and approve pull requests** off. A workflow that leaves out its `permissions:` block then gets a token that can't push or approve its own changes. jetstream's workflows set `permissions: {}` and grant each job what it needs, so this changes nothing for them.
-- **Runners: no repository-level self-hosted runners.** Otherwise any repo admin can add one. A self-hosted runner runs any job that asks for its labels, on a machine the org doesn't control, which sees the job's code, secrets and token. It isn't thrown away after each job, so one bad job can leave something behind for the next, and on a public repo it can be made to run a fork's pull request code. jetstream's workflows run on GitHub-hosted runners. If you do need one, have an owner add it as an org runner, in a runner group limited to the private repos that need it, with public repositories not allowed.
+- **Set the workflow permissions to Read repository contents and packages permissions**, and turn **Allow GitHub Actions to create and approve pull requests** off. A workflow that leaves out its `permissions:` block then gets a token that can't push or approve its own changes. jetstream's workflows set `permissions: {}` and grant each job what it needs, so this changes nothing for them.
+- **Turn off repository-level self-hosted runners.** Otherwise any repo admin can add one. A self-hosted runner runs any job that asks for its labels, on a machine the org doesn't control, which sees the job's code, secrets and token. It isn't thrown away after each job, so one bad job can leave something behind for the next, and on a public repo it can be made to run a fork's pull request code. jetstream's workflows run on GitHub-hosted runners. If you do need one, have an owner add it as an org runner, in a runner group limited to the private repos that need it, with public repositories not allowed.
 
 ```bash
 gh api -X PUT orgs/<org>/actions/permissions \
@@ -101,7 +101,7 @@ To find the events the org's workflows use now, search its code for `path:.githu
 
 ## 5. Turn on code security for every repo
 
-Two code security configurations (**Settings → Advanced Security → Configurations**), each the default for new repos of its visibility, attached to every existing one, and enforced, so a repo can't turn its settings off:
+GitHub can find vulnerable dependencies, leaked secrets and insecure code in every repo. To turn that on everywhere, create two code security configurations (**Settings → Advanced Security → Configurations**), each the default for new repos of its visibility, attached to every existing one, and enforced, so a repo can't turn its settings off:
 
 - **`<org> public`**: the dependency graph, Dependabot alerts and security updates, secret scanning and push protection, CodeQL default setup, and private vulnerability reporting. A known-vulnerable dependency is then reported and patched by a pull request, a pushed secret is blocked, code is scanned, and anyone can report a vulnerability privately.
 - **`<org> private`**: what's free on private repos, the dependency graph and Dependabot alerts and security updates. Add secret scanning and CodeQL if the org buys them. Until then, jetstream's `gitleaks` hook is what catches secrets in a private repo.
@@ -167,9 +167,11 @@ A repo that changes visibility keeps its configuration, so attach the other one 
 
 ## 6. Turn off wikis, projects and discussions
 
-- **No repo has a wiki.** Any GitHub user can edit a public repo's wiki unless editing is restricted, so it's a place an outsider could publish under the org's name. New repos get one by default, so turn it off on each.
-- **Projects are off**, org and repo, if nothing uses them: less to secure.
-- **No repo has discussions**, if nothing uses them: like a wiki, they'd let any GitHub user post on a public repo's pages. New repos start with them off, but no org setting stops a repo admin turning them on, so turn them off on each repo too.
+Each feature that's off is one less to secure, so turn off the ones nothing uses:
+
+- **Wikis.** Any GitHub user can edit a public repo's wiki unless editing is restricted, so it's a place an outsider could publish under the org's name. New repos get one by default, so it has to be turned off on each.
+- **Projects**, for the org and its repos.
+- **Discussions.** Like a wiki, they let any GitHub user post on a public repo's pages. New repos start with them off, but no org setting stops a repo admin turning them on, so check each repo.
 
 ```bash
 gh api -X PATCH repos/<org>/<repo> -F has_wiki=false -F has_projects=false -F has_discussions=false
