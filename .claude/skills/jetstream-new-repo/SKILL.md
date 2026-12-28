@@ -36,7 +36,7 @@ Use `--public` instead of `--private` if the user chose a public repo. Keep `--d
 
 ## 3. Set the repo up for jetstream
 
-`.jetstream/docs/core/new-repo.md` step 3, as an org owner. A repo marked as using jetstream is expected to have all three of these, so do them together.
+`.jetstream/docs/core/new-repo.md` step 3, as an org owner. Setting an org up for jetstream is optional (`.jetstream/docs/core/org-setup.md`), so first ask the user which of these three their org has set up, and skip the others. In an org with all three, a repo marked as using jetstream is expected to have them all, so do them together.
 
 1. **Mark it as using jetstream:** set its `jetstream` custom property to `true`, so `jetstream lint` is required from the first pull request on. The first pull request adds `jetstream-lint.yaml`, so the check runs on it:
 
@@ -46,7 +46,7 @@ Use `--public` instead of `--private` if the user chose a public repo. Keep `--d
 
 1. **The Dependabot alert sync** (`dependabot-alerts.md`, "Adding a repo") **and the jetstream updates** (`jetstream-update.md`, "Adding a repo") each need the user to add the repo to an App's installation and generate the App a key, in the browser. Ask them to do both, and to tell you where each `.pem` file was downloaded. Then create each environment and store its key with the commands in those sections, and delete the downloads.
 
-If `gh` isn't an owner's, a call fails, or the user would rather do it later, don't stop: tell them an owner must do all three before the first pull request merges.
+If `gh` isn't an owner's, a call fails, or the user would rather do it later, don't stop: tell them an owner must do the ones the org has set up before the first pull request merges.
 
 ## 4. Write the first files
 
@@ -84,6 +84,6 @@ Wait for `jetstream lint` (`gh pr checks --watch`), and report the pull request'
 
 List these for the user, with links to the docs:
 
-1. anything in step 3 that wasn't done, for an org owner to do before the first pull request merges;
-1. once it merges, test the alert sync and the updates by running each workflow by hand on `main` (their "Adding a repo" sections);
+1. anything in step 3 that the org has set up but wasn't done, for an org owner to do before the first pull request merges;
+1. once it merges, test the alert sync and the updates, if the org has set them up, by running each workflow by hand on `main` (their "Adding a repo" sections);
 1. for a redirect repo, the steps in `.jetstream/docs/redirect/redirect.md`, "Putting it live", for its domain: verifying the domain, its DNS records, the Pages settings, the deploy, enforcing HTTPS and checking it. They need an owner, and access to the domain's DNS.

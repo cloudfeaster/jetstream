@@ -2,7 +2,15 @@
 
 # Adopting jetstream
 
-How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo.md](new-repo.md)). The org has to be set up for jetstream first, once ([org-setup.md](org-setup.md)).
+How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo.md](new-repo.md)).
+
+In Claude Code, start in the repo and say:
+
+```text
+Adopt jetstream in this repo, following https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/core/adopting.md
+```
+
+The last three steps are only for an org that's set up for jetstream ([org-setup.md](org-setup.md)), which is optional. An org owner does them, or gives the go-ahead for them.
 
 1. **Branch** from `main` ([dev-workflow.md](dev-workflow.md)).
 
@@ -31,7 +39,7 @@ How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo
     packs = ["core"]
     ```
 
-    Until jetstream's first release, pin a commit instead: `rev = "<commit SHA>"`. The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones.
+    `<vX.Y.Z>` is jetstream's [latest release](https://github.com/cloudfeaster/jetstream/releases/latest). The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones.
 
 1. **Install and sync:**
 

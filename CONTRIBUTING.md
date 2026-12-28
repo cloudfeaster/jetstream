@@ -1,10 +1,10 @@
 # Contributing to jetstream
 
-Thanks for helping. jetstream is installed by every Cloudfeaster repo, so changes are reviewed with that in mind.
+Thanks for helping. jetstream provides the engineering capabilities that every Cloudfeaster project builds on ([README.md](README.md)). A change here reaches every repo that uses it, so changes are reviewed with that in mind.
 
 ## Before you start
 
-- **Keep it generic.** jetstream is public. Don't add secrets, client names, internal hostnames or anything specific to one project.
+- **Keep it generic.** jetstream is public, and private, public and spun-out repos alike install it. Don't add secrets, client names, internal hostnames or anything specific to one project.
 - **Open an issue first** for anything bigger than a small fix, so the approach can be agreed before you write code.
 
 ## Development environment
@@ -25,6 +25,42 @@ pytest
 The tests that run Lighthouse are slow, so `jetstream lint` skips them. The `Lighthouse` workflow (`.github/workflows/lighthouse.yaml`) runs them every night, and on a pull request that changes Lighthouse's files. They need Google's Chrome; to run them yourself: `JETSTREAM_LIGHTHOUSE=1 pytest -m integration`.
 
 `jetstream lint` only runs on Linux, so the `macOS` workflow (`.github/workflows/macos.yaml`) runs the unit and integration tests on macOS, on every pull request. Its Bash is 3.2, and its `sed`, `mktemp` and the like are BSD's, so a script can pass on Linux and fail there. It isn't a required check, so look at it before you merge.
+
+## How the repo is organized
+
+This repo is both jetstream's source and a repo that uses jetstream, so it has two folders with similar names:
+
+- **`src/jetstream/`** is the source: the `jetstream` command, and the files it ships to other repos.
+- **`.jetstream/`** is output: `jetstream sync` writes it here, as it does in every repo that uses jetstream, from the packs in `pyproject.toml`'s `[tool.jetstream] packs`.
+
+`.jetstream/` isn't the only output. `jetstream sync` also writes files such as `cfg4dev.sh`, `mado.toml`, `.pre-commit-config.yaml`, `.github/workflows/jetstream-*.yaml` and `.claude/skills/jetstream-*/` ([the full list](.jetstream/docs/core/dev-environment.md#the-four-kinds-of-files)). To change one, edit its source in `src/jetstream/`, run `jetstream sync`, and commit both. The `jetstream-check` hook fails if they don't match.
+
+In `src/jetstream/`:
+
+| Path | What it holds |
+|---|---|
+| `*.py` | the `jetstream` command, and the code behind the checks |
+| `files/<pack>/` | files `jetstream sync` copies as they are |
+| `parts/<pack>/` | parts of files that `jetstream sync` combines across packs, such as `.pre-commit-config.yaml` |
+| `docs/<pack>/` | docs `jetstream sync` copies to `.jetstream/docs/<pack>/` |
+| `starters/<pack>/` | templates of the files `jetstream new-repo` writes, which the new repo then owns |
+| `bin/<pack>/` | the `run-*.sh` scripts, installed into `.venv/bin` |
+| `node/` | the website pack's pinned Node tools |
+
+The package is in `src/`, rather than at the root, so that Python can only import it once it's installed, and to keep what ships apart from what doesn't: `tests/`, `bin/` (scripts for maintaining jetstream) and `hatch_build.py` (the build hook, which adds the binaries pinned in `binaries.toml`).
+
+## Design decisions
+
+jetstream is deliberately strict. Each choice has a cost, which we accept:
+
+| Decision | Why | What it costs |
+|---|---|---|
+| **A repo takes a whole release or none of it.** Only jetstream bumps a tool. | Tools and their configuration are tested together, and move together. | One bad tool upgrade holds up everything else in the release. |
+| **Repos don't edit jetstream's files or settings.** Every other file and key belongs to the repo. | Every repo works the same way, so what a person or agent learns in one applies in the next. | A change one repo wants has to suit them all. |
+| **Drift fails CI.** `jetstream check` fails when a repo differs from what its release would write. | A standard that isn't checked stops being one. | Even a harmless local tweak blocks a merge. |
+| **The same checks run locally and in CI.** | A problem shows up at the commit, when it's cheapest to fix. | Commits are slower, because they run the tests too. |
+| **New versions wait 7 days.** | A compromised release is usually pulled before then. | Fixes arrive later, unless someone makes an exception. |
+| **jetstream is published only as source.** | It can use the best development tools whatever their open-source license ([below](#how-jetstream-is-distributed)). | Each machine downloads the tools and builds jetstream itself. |
 
 ## Making a change
 
@@ -116,7 +152,17 @@ A dependency update (`build(deps):`) is released too, as a patch version, becaus
 
 Two org rulesets protect the tags: only the `cloudfeaster-release` App can create a tag, and no one, the App and org owners included, can move or delete one. So a release's only source is release-please, and a tag can't be created by hand, even by an owner. If a release fails between merging the release PR and tagging, rerun the `release-please` workflow. The rulesets are part of the org's setup, and are checked every night. They replace a `vX.Y.Z` tag name pattern, which GitHub Team doesn't enforce (decision 9 in #1).
 
-A release is only its tag and its GitHub Release notes. Never attach a built wheel or any other file to a release, publish jetstream to a package index, or publish an image with jetstream installed, without a licensing review first. jetstream not distributing the tools it installs is what lets it include them whatever their license ([How jetstream is distributed](README.md#how-jetstream-is-distributed)). The `release-assets` workflow fails if a release ever has a file attached.
+### How jetstream is distributed
+
+jetstream is published only as source, at its `vX.Y.Z` tags. jetstream not distributing the tools it installs is what lets it include them whatever their license ([licensing.md](src/jetstream/docs/core/licensing.md)), so it's a rule, not just how things happen to work today:
+
+1. **A jetstream wheel is only ever built on the machine that installs it.** `uv sync` fetches jetstream's source at the pinned tag and builds the wheel there. jetstream's build hook downloads each CLI binary pinned in `binaries.toml` from its publisher's own GitHub releases, checks its SHA-256, and puts it in that wheel.
+1. **jetstream wheels are never published.** They aren't on PyPI or any other package index, they're never attached to a GitHub Release, and no container image has jetstream installed. CI doesn't keep them either: the generated `jetstream-lint.yaml` turns off uv's GitHub Actions cache.
+1. **A wheel only installs the tools on that machine.** The binaries in it come from their publishers, and the wheel is used only to put them in the repo's `.venv/bin`. jetstream's Python tools, such as `shellcheck-py`, come from PyPI.
+
+Each tool runs as a separate program on a repo's code and isn't linked into it, so even a GPL-3.0 one, such as ShellCheck, doesn't change that code's license.
+
+A release is only its tag and its GitHub Release notes, and the `release-assets` workflow fails if one ever has a file attached. Changing any of this, for example publishing a built wheel, needs a licensing review first.
 
 ### Setting up the release App
 
