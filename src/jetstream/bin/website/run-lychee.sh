@@ -58,7 +58,11 @@ regex_escape() {
 # the site's root instead. So .dist goes 16 folders deep, in .up folders, and a
 # link that goes up into them is mapped back onto the root. Hidden folders
 # aren't deployed (run-check-dist.sh), so no link to the site is to one.
+#
+# The path has no symlinks in it, since lychee resolves them in some links
+# and not in others, and on macOS, mktemp's folder is under one (/var).
 tmp="$(mktemp -d)"
+tmp="$(cd "${tmp}" && pwd -P)"
 manifest_links="$(mktemp -d)"
 trap 'rm -rf "${tmp}" "${manifest_links}"' EXIT
 work="${tmp}$(printf '/.up%.0s' {1..16})"
