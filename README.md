@@ -48,6 +48,8 @@ jetstream is a Python package, `cloudfeaster-jetstream`, that a repo adds as a d
 
 The conventions tell an agent what to do, and the checks, run at each commit and again in CI, catch it when it doesn't. The [behavioral guidelines](src/jetstream/docs/core/behavioral-guidelines.md) say how to work, the [development workflow](src/jetstream/docs/core/dev-workflow.md) says how a change gets to `main`, and the `/jetstream-ship` skill stops for a person's go-ahead before it merges.
 
+jetstream's agent support is built for [Claude Code](https://code.claude.com/docs): `CLAUDE.md` loads the conventions, and skills such as `/jetstream-new-feature` and `/jetstream-ship` carry out the workflow. The checks are the same whoever, or whatever, writes the code.
+
 ## Packs
 
 A repo selects packs in `[tool.jetstream] packs`. Each pack's name links to its docs:
@@ -65,16 +67,16 @@ You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for a
 
 An org sets itself up for jetstream once, before its first repo uses it: see [org-setup.md](src/jetstream/docs/core/org-setup.md).
 
-**For a new repo**, run this in a clone of it, with the [latest release](https://github.com/cloudfeaster/jetstream/releases/latest) as `vX.Y.Z`:
+The quickest way is to ask [Claude Code](https://code.claude.com/docs):
 
-```bash
-uvx --from "git+https://github.com/cloudfeaster/jetstream@vX.Y.Z" jetstream new-repo --description "What the repo is"
-source cfg4dev.sh
-```
+- **For a new repo**, run `/jetstream-new-repo` in a clone of jetstream. It asks what you want, creates the repo, sets it up, and opens its first pull request.
+- **For an existing repo**, start Claude Code in it and say:
 
-[new-repo.md](src/jetstream/docs/core/new-repo.md) has all the steps, from creating the repo to merging its first pull request.
+    ```text
+    Adopt jetstream in this repo, following https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/core/adopting.md
+    ```
 
-**For an existing repo**, follow [adopting.md](src/jetstream/docs/core/adopting.md).
+To do it by hand, follow [new-repo.md](src/jetstream/docs/core/new-repo.md) or [adopting.md](src/jetstream/docs/core/adopting.md).
 
 ## What's next
 
