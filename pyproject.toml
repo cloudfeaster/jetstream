@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cloudfeaster-jetstream"
 version = "1.6.0"
-description = "Standardized, versioned and enforceable engineering capabilities for humans and AI agents to build, verify, secure and evolve software across Cloudfeaster projects"
+description = "Standardized, versioned and enforced engineering capabilities for humans and AI agents to build, verify, secure and evolve software across Cloudfeaster projects"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

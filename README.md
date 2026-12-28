@@ -6,8 +6,8 @@
 
 jetstream provides the standardized, versioned and enforced engineering capabilities that enable humans and AI agents to consistently build, verify, secure and evolve software across all Cloudfeaster projects. The projects explore Cloudfeaster's [research agenda](https://cloudfeaster.com/research-agenda/), and jetstream is designed to support the following expectations:
 
-- many projects simultaniously active
-- few (probably one) human working on every projects
+- many projects simultaneously active
+- few (probably one) humans working on all the projects
 - agents write the majority of the code
 - AI is embedded in products
 - products operate in a hostile environment
