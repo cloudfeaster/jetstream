@@ -24,6 +24,29 @@ pytest
 
 The tests that run Lighthouse are slow, so `jetstream lint` skips them. The `Lighthouse` workflow (`.github/workflows/lighthouse.yaml`) runs them every night, and on a pull request that changes Lighthouse's files. They need Google's Chrome; to run them yourself: `JETSTREAM_LIGHTHOUSE=1 pytest -m integration`.
 
+## How the repo is organized
+
+This repo is both jetstream's source and a repo that uses jetstream, so it has two folders with similar names:
+
+- **`src/jetstream/`** is the source: the `jetstream` command, and the files it ships to other repos.
+- **`.jetstream/`** is output: `jetstream sync` writes it here, as it does in every repo that uses jetstream, from the packs in `pyproject.toml`'s `[tool.jetstream] packs`.
+
+`.jetstream/` isn't the only output. `jetstream sync` also writes files such as `cfg4dev.sh`, `mado.toml`, `.pre-commit-config.yaml`, `.github/workflows/jetstream-*.yaml` and `.claude/skills/jetstream-*/` ([the full list](.jetstream/docs/core/dev-environment.md#the-four-kinds-of-files)). To change one, edit its source in `src/jetstream/`, run `jetstream sync`, and commit both. The `jetstream-check` hook fails if they don't match.
+
+In `src/jetstream/`:
+
+| Path | What it holds |
+|---|---|
+| `*.py` | the `jetstream` command, and the code behind the checks |
+| `files/<pack>/` | files `jetstream sync` copies as they are |
+| `parts/<pack>/` | parts of files that `jetstream sync` combines across packs, such as `.pre-commit-config.yaml` |
+| `docs/<pack>/` | docs `jetstream sync` copies to `.jetstream/docs/<pack>/` |
+| `starters/<pack>/` | templates of the files `jetstream new-repo` writes, which the new repo then owns |
+| `bin/<pack>/` | the `run-*.sh` scripts, installed into `.venv/bin` |
+| `node/` | the website pack's pinned Node tools |
+
+The package is in `src/`, rather than at the root, so that Python can only import it once it's installed, and to keep what ships apart from what doesn't: `tests/`, `bin/` (scripts for maintaining jetstream) and `hatch_build.py` (the build hook, which adds the binaries pinned in `binaries.toml`).
+
 ## Making a change
 
 Follow [dev-workflow.md](.jetstream/docs/core/dev-workflow.md): branch, commit signed, open a draft pull request, and squash-merge once `jetstream lint` passes. Commit messages are [Conventional Commits](https://www.conventionalcommits.org/) (`feat: ...`, `fix: ...`, `docs: ...`); releases and `CHANGELOG.md` are generated from them (see [Releasing](#releasing)).
