@@ -1,8 +1,27 @@
 # Setting up an org for jetstream
 
-What an org does once, as an org owner, before its repos adopt jetstream. Each repo then adopts it as [adopting.md](adopting.md) says.
+What an org owner can do, once, to get the most from jetstream. It's all optional: a repo can adopt jetstream ([adopting.md](adopting.md)) in an org that has done none of it, and its tools, hooks, `jetstream lint`, skills and docs all work. Do the parts you want, before or after the first repo adopts jetstream:
 
-Sections 1 to 6 harden the org itself. They're the settings Cloudfeaster runs its own org with, so an org that follows them is at least as well protected as Cloudfeaster's. They're recommendations: jetstream doesn't need or check them, and each org is responsible for its own security. Sections 7 to 10 are what jetstream needs.
+| Sections | What they give you | Without them |
+|---|---|---|
+| 1 to 6 | **Hardening:** a better protected org | jetstream works the same |
+| 7 and 8 | **Enforcement:** nothing merges unless `jetstream lint` passes | `jetstream lint` still runs, but a pull request that fails it can merge |
+| 9 | **Automation:** Dependabot's alerts match the vulnerabilities a repo has accepted | accepted vulnerabilities still show as open alerts |
+| 10 | **Automation:** a pull request for each jetstream release | each repo takes a release by hand ([jetstream-update.md](jetstream-update.md#updating-by-hand)) |
+
+The hardening sections are the settings Cloudfeaster runs its own org with. They're recommendations: jetstream doesn't check them, and each org is responsible for its own security.
+
+Two things to know if you leave parts out:
+
+- **An org that restricts which actions can run** has to allow `astral-sh/setup-uv`, which jetstream's workflows use (section 3).
+- **Without section 9 or 10, its nightly workflow fails in every repo that uses jetstream**, because it has no App to run as. Turn off the ones you don't set up, in each repo:
+
+    ```bash
+    gh workflow disable jetstream-sync-dependabot-alerts.yaml  # section 9
+    gh workflow disable jetstream-update.yaml                  # section 10
+    ```
+
+    After setting one up, turn it on again with `gh workflow enable`.
 
 Some settings need a paid plan:
 

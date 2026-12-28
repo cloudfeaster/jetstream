@@ -1,6 +1,6 @@
 # Adopting jetstream
 
-How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo.md](new-repo.md)). The org has to be set up for jetstream first, once ([org-setup.md](org-setup.md)).
+How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo.md](new-repo.md)).
 
 In Claude Code, start in the repo and say:
 
@@ -8,7 +8,7 @@ In Claude Code, start in the repo and say:
 Adopt jetstream in this repo, following https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/core/adopting.md
 ```
 
-An org owner does the last three steps, or gives the go-ahead for them.
+The last three steps are only for an org that's set up for jetstream ([org-setup.md](org-setup.md)), which is optional. An org owner does them, or gives the go-ahead for them.
 
 1. **Branch** from `main` ([dev-workflow.md](dev-workflow.md)).
 

@@ -65,8 +65,6 @@ A repo selects packs in `[tool.jetstream] packs`. Each pack's name links to its 
 
 You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for a website. jetstream runs on Linux x86_64, Linux arm64 and macOS arm64.
 
-An org sets itself up for jetstream once, before its first repo uses it: see [org-setup.md](src/jetstream/docs/core/org-setup.md).
-
 The quickest way is to ask [Claude Code](https://code.claude.com/docs):
 
 - **For a new repo**, run `/jetstream-new-repo` in a clone of jetstream. It asks what you want, creates the repo, sets it up, and opens its first pull request.
@@ -77,6 +75,8 @@ The quickest way is to ask [Claude Code](https://code.claude.com/docs):
     ```
 
 To do it by hand, follow [new-repo.md](src/jetstream/docs/core/new-repo.md) or [adopting.md](src/jetstream/docs/core/adopting.md).
+
+jetstream works in a repo as soon as it's adopted. To harden your GitHub org, require jetstream's checks before anything merges, and get its releases automatically, see [org-setup.md](src/jetstream/docs/core/org-setup.md).
 
 ## What's next
 

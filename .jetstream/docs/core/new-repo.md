@@ -2,7 +2,7 @@
 
 # Starting a new repo
 
-A new repo starts on jetstream with `jetstream new-repo`, which writes the repo's first files. An existing repo adopts it instead ([adopting.md](adopting.md)). The org has to be set up for jetstream first, once ([org-setup.md](org-setup.md)).
+A new repo starts on jetstream with `jetstream new-repo`, which writes the repo's first files. An existing repo adopts it instead ([adopting.md](adopting.md)).
 
 In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
 
@@ -22,7 +22,7 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
     git switch -c feat/start-on-jetstream
     ```
 
-1. **An org owner sets the repo up for jetstream**, before its first pull request merges:
+1. **If the org is set up for jetstream** ([org-setup.md](org-setup.md)), which is optional, an org owner adds the repo to that setup, before its first pull request merges. Skip any part the org hasn't set up:
 
     1. **Mark it as using jetstream:** set its `jetstream` custom property to `true` ([org-setup.md](org-setup.md)), so the org's `default branch: jetstream lint` ruleset requires `jetstream lint` from the first pull request on:
 
@@ -35,7 +35,7 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
     1. **Set up its Dependabot alert sync:** [dependabot-alerts.md](dependabot-alerts.md), "Adding a repo", up to testing it.
     1. **Set up its jetstream updates:** [jetstream-update.md](jetstream-update.md), "Adding a repo", up to testing it.
 
-    A repo marked as using jetstream is expected to have all three, so do them together.
+    In an org that has set up all three, a repo marked as using jetstream is expected to have them all, so do them together.
 
 1. **Write the first files.** The repo has no `.venv` yet, so run jetstream's latest release with `uvx`:
 
@@ -64,5 +64,5 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
     gh pr create --fill
     ```
 
-1. **Test the alert sync and the updates** once it merges, by running each workflow by hand on `main`, as their "Adding a repo" sections say.
+1. **Test the alert sync and the updates**, if you set them up, once it merges, by running each workflow by hand on `main`, as their "Adding a repo" sections say.
 1. **For a redirect repo, put it live**, as [redirect.md](https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/redirect/redirect.md) says.

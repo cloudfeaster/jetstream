@@ -13,6 +13,21 @@ It runs again each night: when a newer release comes out, or `main` moves on, it
 
 Taking the release is then [dev-workflow.md](dev-workflow.md), "Taking a jetstream release".
 
+## Updating by hand
+
+A repo in an org that hasn't set the workflow up takes a release by hand, on a branch:
+
+1. Set `tag` in `pyproject.toml`'s `[tool.uv.sources]` to the new release.
+1. Install it, write its files, and lock again in case that changed `pyproject.toml`:
+
+    ```bash
+    uv sync
+    uv run jetstream sync
+    uv lock
+    ```
+
+1. Commit everything that changed, and open a pull request.
+
 ## What the workflow needs
 
 A push with `GITHUB_TOKEN` starts no workflows, so `jetstream lint` would never run on the pull request and it could never merge. So the workflow runs as a GitHub App that the org owns, as the [Dependabot alert sync](dependabot-alerts.md) does, but a separate one: this App can change a repo's code and workflows, and the alerts App can't. The workflow makes the commit through GitHub's API rather than with `git push`, so GitHub signs it.
