@@ -42,9 +42,25 @@ jetstream provides the standardized, versioned and enforced engineering capabili
 
 > **Status:** stable since v1.0.0. Releases follow [semantic versioning](https://semver.org/), and the [changelog](CHANGELOG.md) lists what each one changes.
 
+## What you get
+
+All of this comes from one pinned dependency. A repo picks the [packs](#packs) it needs, and between them they provide:
+
+| | |
+|---|---|
+| **One-command setup** | `source cfg4dev.sh` installs every tool, at the same version on every machine and in CI |
+| **20+ checks on every commit** | linting, formatting, types, tests, coverage, dead code, complexity and dependencies, all run again in CI |
+| **Security, built in** | scans for secrets (history included), vulnerable dependencies, insecure code and unsafe workflows, with new vulnerabilities caught nightly |
+| **Supply chain protection** | tools and actions pinned, downloads verified, and new releases held back for 7 days |
+| **License compliance** | every product dependency's license checked against an approved list |
+| **Updates that arrive as pull requests** | for dependencies, GitHub Actions and jetstream itself |
+| **Exceptions that expire** | an accepted vulnerability gets an end date, so it's reviewed again rather than forgotten |
+| **Agents that know the rules** | Claude Code skills to start a repo, start a feature, ship it and patch a vulnerability |
+| **Websites, end to end** | build, link, performance and accessibility checks, then deployment to GitHub Pages |
+
 ## How it works
 
-jetstream is a Python package, `cloudfeaster-jetstream`, that a repo adds as a dev dependency pinned to a release tag. `uv sync` installs it and its tools into the repo's `.venv`, and `jetstream sync` writes the configuration: tool settings, pre-commit hooks, CI workflows, VS Code settings, Claude Code skills and shared docs. Every tool and GitHub Action is pinned, and every binary's hash is checked when it's downloaded. When a new release comes out, a workflow in each repo opens a pull request to take it.
+jetstream is a Python package, `cloudfeaster-jetstream`, that a repo adds as a dev dependency pinned to a release tag. `uv sync` installs it and its tools into the repo's `.venv`, and `jetstream sync` writes the files that configure them. When a new release comes out, a workflow in each repo opens a pull request to take it.
 
 The conventions tell an agent what to do, and the checks, run at each commit and again in CI, catch it when it doesn't. The [behavioral guidelines](src/jetstream/docs/core/behavioral-guidelines.md) say how to work, the [development workflow](src/jetstream/docs/core/dev-workflow.md) says how a change gets to `main`, and the `/jetstream-ship` skill stops for a person's go-ahead before it merges.
 
