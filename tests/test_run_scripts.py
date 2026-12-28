@@ -26,6 +26,10 @@ VENV_BIN: Final[Path] = Path(sys.prefix) / "bin"
 CORE_FILES: Final[Path] = ROOT / "src" / "jetstream" / "files" / "core"
 CORE_PARTS: Final[Path] = ROOT / "src" / "jetstream" / "parts" / "core"
 PYTHON_PARTS: Final[Path] = ROOT / "src" / "jetstream" / "parts" / "python"
+# Where git's own programs are. Apple's git can't find them when it's run through
+# system_path's link to it, if the tests run in a git hook, whose PATH has git's
+# exec path first.
+GIT_EXEC_PATH: Final[str] = subprocess.run(["git", "--exec-path"], check=True, capture_output=True, text=True).stdout.strip()  # noqa: S607 (git from PATH, as people run it)
 # The requires-python of a repo on the Python the tests run on, so uv needs no other.
 THIS_PYTHON: Final[str] = f"=={sys.version_info.major}.{sys.version_info.minor}.*"
 # run(repo, "run-<tool>.sh", *args) runs a script in repo.
@@ -101,6 +105,7 @@ def run_script(system_path: str, repo: Path, script: str, *args: str) -> subproc
         "PATH": system_path,
         "HOME": str(repo.parent),
         "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_EXEC_PATH": GIT_EXEC_PATH,
     }
     return subprocess.run(  # noqa: S603 (only the tests' own arguments)
         [str(VENV_BIN / script), *args],

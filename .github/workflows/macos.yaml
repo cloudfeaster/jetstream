@@ -1,0 +1,71 @@
+---
+# Runs jetstream's unit and integration tests on macOS, whose Bash (3.2) and
+# BSD commands can break a script that passes on Linux, where jetstream lint
+# runs. It isn't a required check. Not named jetstream-*.yaml: jetstream
+# syncs itself, and sync deletes any jetstream-* workflow the release doesn't
+# ship.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: macOS tests
+    # Not a larger runner, such as macos-latest-xlarge: those aren't free,
+    # even for a public repo.
+    runs-on: macos-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The scripts run the first bash on PATH, so a newer one there would
+      # hide what macOS's own can't run.
+      - name: Check that bash is macOS's own
+        run: |
+          version="$(bash -c 'echo "${BASH_VERSION}"')"
+          echo "bash ${version}"
+          [[ "${version}" == 3.2.* ]]
+
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # No Actions cache, as in jetstream-lint.yaml: jetstream wheels are
+          # never kept anywhere but the machine that built them.
+          enable-cache: false
+
+      - name: Install jetstream's dev environment
+        run: uv sync --locked
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Unit tests
+        run: uv run --no-sync run-unit-tests.sh
+
+      # The integration tests run in parallel, and several run trivy, so it's
+      # downloaded once, before them.
+      - name: Download trivy's vulnerability DB
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync trivy image --download-db-only
+
+      - name: Integration tests
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync run-integration-tests.sh

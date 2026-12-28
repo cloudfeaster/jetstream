@@ -24,6 +24,8 @@ pytest
 
 The tests that run Lighthouse are slow, so `jetstream lint` skips them. The `Lighthouse` workflow (`.github/workflows/lighthouse.yaml`) runs them every night, and on a pull request that changes Lighthouse's files. They need Google's Chrome; to run them yourself: `JETSTREAM_LIGHTHOUSE=1 pytest -m integration`.
 
+`jetstream lint` only runs on Linux, so the `macOS` workflow (`.github/workflows/macos.yaml`) runs the unit and integration tests on macOS, on every pull request. Its Bash is 3.2, and its `sed`, `mktemp` and the like are BSD's, so a script can pass on Linux and fail there. It isn't a required check, so look at it before you merge.
+
 ## How the repo is organized
 
 This repo is both jetstream's source and a repo that uses jetstream, so it has two folders with similar names:
