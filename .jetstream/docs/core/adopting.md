@@ -31,7 +31,7 @@ How to bring an existing repo onto jetstream. A new repo starts on it ([new-repo
     packs = ["core"]
     ```
 
-    Until jetstream's first release, pin a commit instead: `rev = "<commit SHA>"`. The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones.
+    `<vX.Y.Z>` is jetstream's [latest release](https://github.com/cloudfeaster/jetstream/releases/latest). The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones.
 
 1. **Install and sync:**
 

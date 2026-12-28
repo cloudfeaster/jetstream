@@ -20,3 +20,14 @@ To lint by hand:
 ```bash
 run-mado.sh
 ```
+
+## The last section
+
+A document written for people to read, such as a README or a guide, ends with a "What's next" section: at least one link to where the reader would go next, saying what's there. mado doesn't check this, so check it in review.
+
+It doesn't apply to files that are generated, such as `CHANGELOG.md`, that are instructions for an agent, such as `CLAUDE.md` and `SKILL.md`, or that are a site's pages.
+
+## What's next
+
+- [dev-environment.md](dev-environment.md#the-checks): the other checks that run with `mado`
+- [diagrams.md](diagrams.md): how to add a diagram to a document

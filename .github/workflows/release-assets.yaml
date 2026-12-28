@@ -1,6 +1,6 @@
 ---
 # Fails if any jetstream release has files attached. jetstream is published
-# only as source, at its tags, and never as a built wheel: README.md "How
+# only as source, at its tags, and never as a built wheel: CONTRIBUTING.md "How
 # jetstream is distributed" says why that matters for licensing.
 name: release assets
 
@@ -33,7 +33,7 @@ jobs:
           with_assets=$(gh api --paginate "repos/${REPO}/releases" \
             --jq '.[] | select(.assets | length > 0) | "\(.tag_name): \([.assets[].name] | join(", "))"')
           if [[ -n "${with_assets}" ]]; then
-            echo "::error::jetstream releases must have no files attached (README.md \"How jetstream is distributed\")"
+            echo "::error::jetstream releases must have no files attached (CONTRIBUTING.md \"How jetstream is distributed\")"
             echo "${with_assets}"
             exit 1
           fi

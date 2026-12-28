@@ -76,8 +76,8 @@ jobs:
         with:
           # No Actions cache: uv's cache would hold the built jetstream wheel,
           # with the tool binaries in it, and jetstream wheels are never kept
-          # anywhere but the machine that built them (jetstream's README, "How
-          # jetstream is distributed").
+          # anywhere but the machine that built them (jetstream's
+          # CONTRIBUTING.md, "How jetstream is distributed").
           enable-cache: false
 
       # --python, not UV_PYTHON, which the uv commands the repo's tests run
