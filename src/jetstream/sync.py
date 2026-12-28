@@ -86,7 +86,7 @@ type TOMLContainer = Container | tomlkit.items.AbstractTable | OutOfOrderTablePr
 # The Python versions jetstream supports, oldest first, with none left out.
 # core's part sets requires-python to the newest, which sync writes when a
 # repo's isn't one of REQUIRES_PYTHON (CONTRIBUTING.md, "Supported Python versions").
-PYTHONS: Final[tuple[str, ...]] = ("3.13", "3.14")
+PYTHONS: Final[tuple[str, ...]] = ("3.13", "3.14", "3.15")
 
 
 def requires_python_choices(pythons: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
