@@ -77,8 +77,9 @@ if [[ "${parent}" == "${base}" ]]; then
 fi
 
 bumps="$(sed 's/^/- /' "${tmp}/bumps")"
-body="$(
-    cat << EOF
+# (through a file, since Bash 3.2, which macOS has, can't parse a here-document
+# with an odd number of apostrophes inside $(...))
+cat > "${tmp}/body" << EOF
 Bumps the binary tools pinned in \`${PINS}\` that are behind a release at least 7 days old:
 
 ${bumps}
@@ -87,7 +88,7 @@ Each SHA-256 is of the asset downloaded from the release, and matches the checks
 
 Opened by the \`binary-pins.yaml\` workflow, which resets \`${BRANCH}\` when there's a newer release or \`${BASE}\` moves on, so don't push to it.
 EOF
-)"
+body="$(cat "${tmp}/body")"
 
 jq -n --arg base "${base_tree}" --arg path "${PINS}" --rawfile content "${PINS}" \
     '{base_tree: $base, tree: [{path: $path, mode: "100644", type: "blob", content: $content}]}' > "${tmp}/tree.json"
