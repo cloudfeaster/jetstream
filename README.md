@@ -4,6 +4,33 @@
   <img src="assets/jetstream-hero.svg" alt="jetstream logo: a cloud with orange jet streams" width="480">
 </p>
 
+<p align="center">
+  <a href="https://github.com/cloudfeaster/jetstream/releases/latest"><img src="https://img.shields.io/github/v/release/cloudfeaster/jetstream" alt="latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/cloudfeaster/jetstream/actions/workflows/jetstream-lint.yaml"><img src="https://github.com/cloudfeaster/jetstream/actions/workflows/jetstream-lint.yaml/badge.svg?branch=main" alt="jetstream lint"></a>
+  <a href="https://github.com/cloudfeaster/jetstream/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/cloudfeaster/jetstream/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/cloudfeaster/jetstream/actions/workflows/jetstream-nightly-sca.yaml"><img src="https://github.com/cloudfeaster/jetstream/actions/workflows/jetstream-nightly-sca.yaml/badge.svg?branch=main" alt="jetstream nightly SCA"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" alt="Maintained">
+  <img src="https://img.shields.io/badge/python-3.13%20%7C%203.14%20%7C%203.15-blue.svg" alt="Python 3.13, 3.14 and 3.15">
+  <img src="https://img.shields.io/badge/pyscn-A-brightgreen.svg" alt="pyscn: A">
+  <br>
+  <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv">
+  <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff">
+  <img src="https://custom-icon-badges.demolab.com/badge/ty-261230.svg?logo=ty-astral-logo" alt="ty">
+  <img src="https://img.shields.io/badge/yamllint-%E2%9C%93-blue.svg" alt="yamllint">
+  <img src="https://img.shields.io/badge/mado-%E2%9C%93-blue.svg" alt="mado">
+  <img src="https://img.shields.io/badge/shellcheck-%E2%9C%93-blue.svg" alt="shellcheck">
+  <img src="https://img.shields.io/badge/pytest-0A9EDC.svg?logo=pytest&logoColor=white" alt="pytest">
+  <br>
+  <img src="https://img.shields.io/badge/dependabot-%E2%9C%93-025E8C.svg?logo=dependabot" alt="dependabot">
+  <img src="https://img.shields.io/badge/SAST-bandit-yellow.svg?logo=python" alt="SAST: bandit">
+  <img src="https://img.shields.io/badge/SAST-zizmor-yellow.svg" alt="SAST: zizmor">
+  <img src="https://img.shields.io/badge/secrets-gitleaks-red.svg" alt="secrets: gitleaks">
+  <img src="https://img.shields.io/badge/SCA-trivy-1904DA.svg" alt="SCA: trivy">
+  <img src="https://img.shields.io/badge/SCA-pip--audit-informational.svg" alt="SCA: pip-audit">
+</p>
+
 jetstream provides the standardized, versioned and enforced engineering capabilities that enable humans and AI agents to consistently build, verify, secure and evolve software across all Cloudfeaster projects. The projects explore Cloudfeaster's [research agenda](https://cloudfeaster.com/research-agenda/), and jetstream is designed to support the following expectations:
 
 - many projects simultaneously active
