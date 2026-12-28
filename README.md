@@ -52,7 +52,7 @@ jetstream's agent support is built for [Claude Code](https://code.claude.com/doc
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for a website. jetstream runs on Linux x86_64, Linux arm64 and macOS arm64.
+You need [uv](https://docs.astral.sh/uv/). jetstream runs on Linux x86_64, Linux arm64 and macOS arm64.
 
 The quickest way is to ask [Claude Code](https://code.claude.com/docs):
 
