@@ -50,17 +50,6 @@ The conventions tell an agent what to do, and the checks, run at each commit and
 
 jetstream's agent support is built for [Claude Code](https://code.claude.com/docs): `CLAUDE.md` loads the conventions, and skills such as `/jetstream-new-feature` and `/jetstream-ship` carry out the workflow. The checks are the same whoever, or whatever, writes the code.
 
-## Packs
-
-A repo selects packs in `[tool.jetstream] packs`. Each pack's name links to its docs:
-
-| Pack | For |
-|---|---|
-| [`core`](src/jetstream/docs/core/) | every repo: YAML, JSON, Markdown, shell, SQL, diagrams, GitHub Actions, secrets, data files, vulnerabilities, tests and CI |
-| [`python`](src/jetstream/docs/python/python.md) | Python packages: ruff, ty, bandit, pip-audit, test coverage, a product license check and more |
-| [`website`](src/jetstream/docs/website/website.md) | Astro sites on GitHub Pages |
-| [`redirect`](src/jetstream/docs/redirect/redirect.md) | a GitHub Pages site that sends another domain to a website's |
-
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org/) for a website. jetstream runs on Linux x86_64, Linux arm64 and macOS arm64.
@@ -77,6 +66,17 @@ The quickest way is to ask [Claude Code](https://code.claude.com/docs):
 To do it by hand, follow [new-repo.md](src/jetstream/docs/core/new-repo.md) or [adopting.md](src/jetstream/docs/core/adopting.md).
 
 jetstream works in a repo as soon as it's adopted. To harden your GitHub org, require jetstream's checks before anything merges, and get its releases automatically, see [org-setup.md](src/jetstream/docs/core/org-setup.md).
+
+## Packs
+
+A repo selects packs in `[tool.jetstream] packs`. Each pack's name links to its docs:
+
+| Pack | For |
+|---|---|
+| [`core`](src/jetstream/docs/core/) | every repo: YAML, JSON, Markdown, shell, SQL, diagrams, GitHub Actions, secrets, data files, vulnerabilities, tests and CI |
+| [`python`](src/jetstream/docs/python/python.md) | Python packages: ruff, ty, bandit, pip-audit, test coverage, a product license check and more |
+| [`website`](src/jetstream/docs/website/website.md) | Astro sites on GitHub Pages |
+| [`redirect`](src/jetstream/docs/redirect/redirect.md) | a GitHub Pages site that sends another domain to a website's |
 
 ## What's next
 
