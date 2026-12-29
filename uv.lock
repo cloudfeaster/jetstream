@@ -269,7 +269,7 @@ requires-dist = [
     { name = "filelock", marker = "extra == 'core'", specifier = "==4.7.0" },
     { name = "pip-audit", marker = "extra == 'python'", specifier = "==2.10.1" },
     { name = "pre-commit", marker = "extra == 'core'", specifier = "==4.7.0" },
-    { name = "pyscn", marker = "extra == 'python'", specifier = "==1.33.4" },
+    { name = "pyscn", marker = "extra == 'python'", specifier = "==1.34.0" },
     { name = "pytest", marker = "extra == 'core'", specifier = "==9.2.0" },
     { name = "pytest-xdist", marker = "extra == 'core'", specifier = "==3.9.0" },
     { name = "ruff", marker = "extra == 'python'", specifier = "==0.17.8" },
@@ -892,13 +892,13 @@ wheels = [
 
 [[package]]
 name = "pyscn"
-version = "1.33.4"
+version = "1.34.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/1e/698ee9af42115b0c06e34fb02e97ae4d6a88c95bb24894d20e6a9cd98c6f/pyscn-1.33.4-py3-none-macosx_11_0_arm64.whl", hash = "sha256:dcde186d73c7338d06893eb1d11336a5f2e1faee01cdeca9ceb6e8c37476aa80", size = 10531492, upload-time = "2026-12-02T13:22:30.96Z" },
-    { url = "https://files.pythonhosted.org/packages/5a/ff/e7c173a6aaf2fb6252af989c9357a6334ffa0674179a073e8036e02de6b3/pyscn-1.33.4-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:6f0943e0f31d126c68daa2729e36460ecdaf5400e3c0a5903ee83f7646a98859", size = 10345916, upload-time = "2026-12-02T13:22:32.936Z" },
-    { url = "https://files.pythonhosted.org/packages/d3/98/4f7e9f0fc2f624afd01e24074af16b2c9f3396d0f95496d7e061f4911e96/pyscn-1.33.4-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:57fa39e2a0ab9b8c82ff2b4bb68f088d97a51bbb5e01ed6263c123a23b7a7098", size = 11538222, upload-time = "2026-12-02T13:22:34.771Z" },
-    { url = "https://files.pythonhosted.org/packages/5d/bb/127b28c4b9aa1c2874eb3e15d82c544521f1f5a8d4c8d255795d2c69f661/pyscn-1.33.4-py3-none-win_amd64.whl", hash = "sha256:0303626932f0bdd3d9c8578452d816bdbe0c8f5acc80eb05fde0af08b2a8561b", size = 12344024, upload-time = "2026-12-02T13:22:36.623Z" },
+    { url = "https://files.pythonhosted.org/packages/96/a0/6431d4373827cf55d8bc2f0d2e6c927340176a8feab6889027003df25039/pyscn-1.34.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:18f34b95e8edaf144cdeb5c5c89f130de6b17ada1046ece55682b15def32547d", size = 10538795, upload-time = "2026-12-21T16:17:55.551Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/45/658c6375ed6f18181fc6d50360c6f90f54c305217d9c138a85e10d1f7fea/pyscn-1.34.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:78691df547e3a4f0825ac8104d678136b26b9015b9ef165257bf3360515a6883", size = 10350176, upload-time = "2026-12-21T16:17:57.623Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/74/9de7890f9e001cbca274712fa58db74088d482b70188e43565bf028452f7/pyscn-1.34.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:3c294878e03011f722a013813cfd4ccaf0ddb97592ccfbcaee5dba92a8794d22", size = 11543569, upload-time = "2026-12-21T16:17:59.971Z" },
+    { url = "https://files.pythonhosted.org/packages/24/be/09c18fc2acc913316f8db1437f6c4a011e088df8810e072eb2efcaa63efa/pyscn-1.34.0-py3-none-win_amd64.whl", hash = "sha256:3e3ffb490c52b4bcdfc31e29f37c347b3f3e1c24275efe1bbe7a71be6d93c04e", size = 12373110, upload-time = "2026-12-21T16:18:01.981Z" },
 ]
 
 [[package]]
