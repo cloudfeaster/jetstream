@@ -25,7 +25,12 @@ The workflow needs, in every repo that uses jetstream:
 - the App's client ID, as the variable `DEPENDABOT_ALERTS_APP_CLIENT_ID`;
 - an environment called `dependabot-alerts` that only `main` can deploy to, holding the App's private key as the secret `DEPENDABOT_ALERTS_APP_PRIVATE_KEY`. Only `main` can read the key, so a workflow changed on any other branch can't use it.
 
-Until a repo has all three, its sync fails on every run.
+What a run does when something is missing depends on what it is:
+
+- **the variable isn't set**: the job is skipped, and nothing fails, because the org hasn't set the App up;
+- **the variable is set, but the repo doesn't have the App or the key**: the sync fails on every run, so a repo that was missed is noticed.
+
+So if the variable is deleted, or a repo can't see it, the sync stops without a failure: the run shows as skipped in the repo's Actions tab.
 
 ## Setting it up for an org
 

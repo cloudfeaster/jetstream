@@ -29,6 +29,9 @@ concurrency:
 jobs:
   sync:
     name: jetstream sync dependabot alerts
+    # Skipped in an org that hasn't set the App up. A repo that was missed when
+    # the org did still fails, so someone finds out.
+    if: vars.DEPENDABOT_ALERTS_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 2
     # The App's private key is a secret of this environment, which only main

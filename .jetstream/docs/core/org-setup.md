@@ -16,14 +16,7 @@ The hardening sections are the settings Cloudfeaster runs its own org with. They
 Two things to know if you leave parts out:
 
 - **An org that restricts which actions can run** has to allow `astral-sh/setup-uv`, which jetstream's workflows use (section 3).
-- **Without section 9 or 10, its nightly workflow fails in every repo that uses jetstream**, because it has no App to run as. Turn off the ones you don't set up, in each repo:
-
-    ```bash
-    gh workflow disable jetstream-sync-dependabot-alerts.yaml  # section 9
-    gh workflow disable jetstream-update.yaml                  # section 10
-    ```
-
-    After setting one up, turn it on again with `gh workflow enable`.
+- **Without section 9 or 10, its workflow skips its job**, in every repo that uses jetstream, until the org variable with its App's client ID is set. There's nothing to turn off.
 
 Some settings need a paid plan:
 
