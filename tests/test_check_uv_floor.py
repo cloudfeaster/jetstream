@@ -74,3 +74,30 @@ def test_main(dockerfile: str, status: int, tmp_path: Path, monkeypatch: pytest.
     out, err = capsys.readouterr()
     assert out.startswith("uv floor 0.13.5, Dependabot's uv ")
     assert ("raise it to 0.14.1" in err) == bool(status)
+
+
+@pytest.mark.parametrize(
+    ("uv", "floor", "printed"),
+    [("0.13.7", "0.13.5", ""), ("0.14.1", "0.14.1", "raise 0.13.5 0.14.1\n"), ("0.13.4", "0.13.4", "lower 0.13.5 0.13.4\n")],
+    ids=["fine", "raise", "lower"],
+)
+def test_write(uv: str, floor: str, printed: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """--write changes only the floor, only when it needs changing, and prints the change."""
+    pyproject: Path = tmp_path / "pyproject.toml"
+    pyproject.write_text('# a comment\n[tool.uv]\nrequired-version = ">=0.13.5"\nexclude-newer = "7 days"\n')
+    monkeypatch.setattr(check_uv_floor, "CORE_PYPROJECT", pyproject)
+    monkeypatch.setattr(check_uv_floor, "fetch_dockerfile", lambda: DOCKERFILE.replace("0.13.7", uv))
+    assert check_uv_floor.main(["--write"]) == 0
+    assert pyproject.read_text() == f'# a comment\n[tool.uv]\nrequired-version = ">={floor}"\nexclude-newer = "7 days"\n'
+    assert capsys.readouterr().out == printed
+
+
+def test_write_needs_a_line_it_can_replace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A floor written another way is reported, and left as it is."""
+    pyproject: Path = tmp_path / "pyproject.toml"
+    pyproject.write_text("[tool.uv]\nrequired-version = '>=0.13.5'\n")
+    monkeypatch.setattr(check_uv_floor, "CORE_PYPROJECT", pyproject)
+    monkeypatch.setattr(check_uv_floor, "fetch_dockerfile", lambda: DOCKERFILE.replace("0.13.7", "0.14.0"))
+    assert check_uv_floor.main(["--write"]) == 1
+    assert "expected one line" in capsys.readouterr().err
+    assert pyproject.read_text() == "[tool.uv]\nrequired-version = '>=0.13.5'\n"

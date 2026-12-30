@@ -3,6 +3,8 @@
 
     bin/check-uv-floor.py      fail if the floor needs changing
     bin/check-uv-floor.py -v   ... and report the floor and Dependabot's uv
+    bin/check-uv-floor.py --write   if the floor needs changing, change it, and
+                                    print "raise OLD NEW" or "lower OLD NEW"
 
 Dependabot runs ``uv lock`` with the uv pinned in dependabot-core's uv
 Dockerfile, so a floor above that uv makes every Dependabot uv update fail.
@@ -77,20 +79,36 @@ def problem(ours: Version, dependabot: Version) -> str | None:
     return None
 
 
+def write_floor(ours: Version, dependabot: Version) -> None:
+    """Change the floor in core's part from ``ours`` to Dependabot's uv, and print the change."""
+    old: str = f'required-version = ">={as_text(ours)}"\n'
+    pyproject: str = CORE_PYPROJECT.read_text()
+    if pyproject.count(old) != 1:
+        msg: str = f"expected one line {old.strip()!r} in {CORE_PYPROJECT}"
+        raise FloorError(msg)
+    CORE_PYPROJECT.write_text(pyproject.replace(old, f'required-version = ">={as_text(dependabot)}"\n'))
+    sys.stdout.write(f"{'lower' if ours > dependabot else 'raise'} {as_text(ours)} {as_text(dependabot)}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check the floor; return the exit status."""
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-v", "--verbose", action="store_true", help="report the floor and Dependabot's uv")
+    parser.add_argument("--write", action="store_true", help="change the floor if it needs changing, rather than fail")
     args: argparse.Namespace = parser.parse_args(argv)
     try:
         ours: Version = floor(CORE_PYPROJECT.read_text())
         dependabot: Version = dependabot_uv(fetch_dockerfile())
+        found: str | None = problem(ours, dependabot)
+        if args.write:
+            if found:
+                write_floor(ours, dependabot)
+            return 0
     except FloorError as e:
         sys.stderr.write(f"*** {e}\n")
         return 1
     if args.verbose:
         sys.stdout.write(f"uv floor {as_text(ours)}, Dependabot's uv {as_text(dependabot)}\n")
-    found: str | None = problem(ours, dependabot)
     if found:
         sys.stderr.write(f"*** {found}\n")
         return 1

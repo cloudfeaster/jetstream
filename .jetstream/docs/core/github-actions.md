@@ -8,6 +8,19 @@ Rules for every workflow, the repo's own and jetstream's. The `zizmor` hook audi
 
 Every workflow has a `workflow_dispatch:` trigger, next to its other triggers, so it can be run by hand from the Actions tab (or `gh workflow run`).
 
+## Scheduled workflows
+
+A scheduled workflow that finds something to change, and can work out exactly what the change is, opens a pull request with it. It fails only when a person has to decide something, such as what to do about a new vulnerability, or when it couldn't do its check. A failure that names the change to make leaves someone to make it by hand, and it's easy to miss.
+
+A workflow that opens a pull request, as `jetstream-update.yaml` does:
+
+- **keeps one pull request**, on a branch only it writes to. It resets the branch when the change or `main` moves on, and closes the pull request once there's nothing to change;
+- **runs as a GitHub App**, not with `GITHUB_TOKEN`, whose pushes start no workflows, so `jetstream lint` would never run on the pull request;
+- **commits through GitHub's API**, not with `git push`, so GitHub signs the commit;
+- **says in the pull request** what `jetstream lint` can't check, if a person has to check it before merging.
+
+The `jetstream-prune-*.yaml` workflows don't do this yet: they fail, naming the entry to remove ([jetstream's #277](https://github.com/cloudfeaster/jetstream/issues/277)).
+
 ## Timeouts
 
 Every job sets `timeout-minutes`, so a hung job fails in minutes rather than GitHub's default of 360. Use 5 for `jetstream lint`'s checks and for a Lighthouse job, which run longer, and 2 for every other job. GitHub has no workflow-wide setting, so put it on each job:

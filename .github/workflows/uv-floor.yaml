@@ -1,11 +1,13 @@
 ---
-# Fails when the uv floor every repo gets from core ([tool.uv]
-# required-version) needs changing: it's above the uv Dependabot runs, which
-# makes Dependabot's uv lock fail, or a minor version or more behind it.
-# GitHub emails a failed run to whoever last changed the schedule below;
-# change the floor as CONTRIBUTING.md "Keeping the uv floor current" says.
-# Not named jetstream-*.yaml: jetstream syncs itself, and sync deletes any
-# jetstream-* workflow the release doesn't ship.
+# Every night, sets the uv floor every repo gets from core ([tool.uv]
+# required-version) to the uv Dependabot runs, if it's above that, which makes
+# Dependabot's uv lock fail, or a minor version or more behind it, and opens
+# the result as a pull request on the uv-floor/update branch
+# (bin/update-uv-floor.sh; CONTRIBUTING.md "Keeping the uv floor current"). It
+# fails if it can't tell which uv Dependabot runs. It runs as the org's
+# jetstream update App, for the reason binary-pins.yaml gives. Not named
+# jetstream-*.yaml: jetstream syncs itself, and sync deletes any jetstream-*
+# workflow the release doesn't ship.
 name: uv floor
 
 on:
@@ -20,16 +22,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: uv floor is current
+  update:
+    name: uv floor
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    # The App's private key is a secret of this environment, which only main
+    # can deploy to.
+    environment: jetstream-update
     permissions:
       contents: read
     steps:
+      - name: Get a token for the jetstream update App
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        with:
+          client-id: ${{ vars.JETSTREAM_UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JETSTREAM_UPDATE_APP_PRIVATE_KEY }}
+          # Only this repo, and only what the update needs, even if the App is given more.
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          # The script commits through the API, not with git push.
           persist-credentials: false
 
       - name: Install uv
@@ -42,5 +58,7 @@ jobs:
       - name: Install jetstream's dev environment
         run: uv sync --locked
 
-      - name: Check the uv floor against Dependabot's uv
-        run: uv run --no-sync bin/check-uv-floor.py --verbose
+      - name: Update the uv floor
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: uv run --no-sync bin/update-uv-floor.sh
