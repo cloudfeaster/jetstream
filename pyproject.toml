@@ -65,7 +65,7 @@ exclude = ["src/jetstream/bin"]
 path = "hatch_build.py"
 
 [tool.uv]
-required-version = ">=0.13.5"
+required-version = ">=0.14.0"
 exclude-newer = "7 days"
 # uv installs jetstream into its own .venv in editable mode, and the build
 # hook runs for that too, so anything the hook reads must rebuild on change.

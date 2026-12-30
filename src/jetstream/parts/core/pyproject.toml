@@ -7,7 +7,7 @@
 requires-python = "==3.15.*"
 
 [tool.uv]
-required-version = ">=0.13.5"
+required-version = ">=0.14.0"
 exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
