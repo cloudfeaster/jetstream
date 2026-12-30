@@ -1,4 +1,4 @@
-"""Tests for jetstream.prune, the TOML half of the prune checks."""
+"""Tests for jetstream.prune, the file-handling half of the prune checks."""
 
 from pathlib import Path
 from typing import Final
@@ -67,6 +67,29 @@ def test_remove_exclude_newer_package_removes_only_that_override(pyproject: Path
     prune.remove_exclude_newer_package(pyproject, "boto3")
     assert prune.exclude_newer_packages(pyproject) == ["flask"]
     assert 'flask = "2026-11-19T00:00:00Z"' in pyproject.read_text()
+
+
+def test_remove_constraint_removes_its_comment_too(pyproject: Path) -> None:
+    """The constraint and the comment after it are removed, and everything else stays as it was."""
+    prune.remove_constraint(pyproject, 0)
+    assert pyproject.read_text() == PYPROJECT.replace('    "jinja2>=3.1.6",  # CVE-2025-27516\n', "")
+
+
+def test_removing_the_last_entry_removes_its_key(pyproject: Path) -> None:
+    """An empty list or table isn't left behind."""
+    assert prune.main(["remove-constraint", str(pyproject), "1"]) == prune.EXIT_OK
+    assert prune.main(["remove-constraint", str(pyproject), "0"]) == prune.EXIT_OK
+    prune.remove_exclude_newer_package(pyproject, "boto3")
+    prune.remove_exclude_newer_package(pyproject, "flask")
+    assert pyproject.read_text() == '[project]\nname = "a"\n\n[tool.uv]\nexclude-newer = "7 days"\n'
+
+
+def test_remove_exception_removes_only_that_id(tmp_path: Path) -> None:
+    """Each line for the ID is removed; comments, and a longer ID that starts the same, stay."""
+    path: Path = tmp_path / ".trivyignore"
+    path.write_text("# CVE-1 is an example\n\nCVE-1 exp:2099-01-01  # why\nCVE-12 exp:2099-01-01\n  CVE-1")
+    assert prune.main(["remove-exception", str(path), "CVE-1"]) == prune.EXIT_OK
+    assert path.read_text() == "# CVE-1 is an example\n\nCVE-12 exp:2099-01-01\n"
 
 
 def test_locked_versions_match_names_as_uv_writes_them(tmp_path: Path) -> None:

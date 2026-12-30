@@ -7,7 +7,7 @@
 # tool can't be bumped, the others still are, and the script then fails.
 #
 # gh needs a token that can write contents and pull requests, in GH_TOKEN
-# (bin/bot-pull-request.sh).
+# (run-bot-pull-request.sh).
 
 set -euo pipefail
 
@@ -38,7 +38,7 @@ if git diff --quiet HEAD -- "${PINS}"; then
         exit 1
     fi
     echo "${NAME}: no pin is behind a release that's past the cooldown"
-    bin/bot-pull-request.sh close "${NAME}" "${BRANCH}" "Closed by the binary pins workflow: no pin is behind a latest release that's past the cooldown."
+    run-bot-pull-request.sh close "${NAME}" "${BRANCH}" "Closed by the binary pins workflow: no pin is behind a latest release that's past the cooldown."
     exit 0
 fi
 
@@ -65,5 +65,5 @@ Each SHA-256 is of the asset downloaded from the release, and matches the checks
 Opened by the \`binary-pins.yaml\` workflow, which resets \`${BRANCH}\` when there's a newer release or \`main\` moves on, so don't push to it.
 EOF
 
-bin/bot-pull-request.sh open "${NAME}" "${BRANCH}" "${want}" "${tmp}/body" "${PINS}"
+run-bot-pull-request.sh open "${NAME}" "${BRANCH}" "${want}" "${tmp}/body" "${PINS}"
 exit "${failed}"

@@ -55,20 +55,22 @@ pip-audit's exceptions work as trivy's do (see [dev-environment.md](../core/dev-
 CVE-2026-12345 exp:2026-12-01  # fixed in foo 1.2.3 (2026-11-26), inside the 7-day cooldown
 ```
 
-As with trivy, the nightly `jetstream-prune-pip-audit-ignore.yaml` fails, naming the exception, once pip-audit no longer finds what an exception in `.pip-audit-ignore` is for (`run-prune-pip-audit-ignore.sh`).
+As with trivy, once pip-audit no longer finds what an exception in `.pip-audit-ignore` is for, the nightly `jetstream-prune-pip-audit-ignore.yaml` opens a pull request that removes it, or fails, naming it, in an org without the jetstream update App (`run-prune-pip-audit-ignore.sh`).
 
 Use the CVE ID, or the GHSA ID if there's no CVE: pip-audit matches an exception against a finding's aliases, so the same ID works in `.trivyignore`. To force a transitive dependency up to a fixed version, add a `[tool.uv] constraint-dependencies` entry rather than a dependency. In Claude Code, `/jetstream-patch-vuln <ID>` works through a finding.
 
 ## Pruning `[tool.uv]`
 
-Two `[tool.uv]` lists in `pyproject.toml` hold entries that are only needed for a while, and never expire. Each has a nightly workflow that fails, naming the entry, once it no longer changes what uv locks, so it can be removed:
+Two `[tool.uv]` lists in `pyproject.toml` hold entries that are only needed for a while, and never expire. Each has a nightly workflow that opens a pull request once an entry no longer changes what uv locks, to remove it and lock again. In an org that hasn't set up the [jetstream update App](../core/jetstream-update.md), it fails instead, naming the entry:
 
 | Workflow | Checks | Redundant when |
 |---|---|---|
 | `jetstream-prune-constraints.yaml` | `constraint-dependencies`, each a floor such as `"foo>=1.2.3",  # CVE-2026-12345` | the dependencies allow nothing older: a copy of the project with `foo<1.2.3` instead can't lock |
 | `jetstream-prune-exclude-newer-package.yaml` | `exclude-newer-package` overrides, each letting a package past the 7-day cooldown | the version it let in has cleared the cooldown: a copy of the project without it locks the same version |
 
-They lock a copy of `pyproject.toml` and `uv.lock`, never the repo's own. To run one yourself, run `run-prune-constraints.sh` or `run-prune-exclude-newer-package.sh`.
+They check a copy of `pyproject.toml` and `uv.lock`. To check the entries yourself, without changing the repo, run `run-prune-constraints.sh` or `run-prune-exclude-newer-package.sh`.
+
+Each workflow has a pull request of its own, on a `jetstream/prune-*` branch that it resets, so don't push to one. Two that change `uv.lock` can conflict: once one merges, the next night's run makes the other again on the new `main`, or run its workflow by hand.
 
 ## Product licenses
 

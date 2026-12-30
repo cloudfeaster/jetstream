@@ -153,6 +153,6 @@ An exception expires 7 days out, so it's reviewed again: `CVE-2026-12345 exp:202
 
 Dependabot doesn't read the exception files, so the `jetstream-sync-dependabot-alerts.yaml` workflow dismisses the alerts for accepted vulnerabilities, and reopens them once their exceptions go. It runs as a GitHub App, which an org owner sets up once: see [dependabot-alerts.md](dependabot-alerts.md).
 
-The nightly `jetstream-prune-trivyignore.yaml` workflow fails, naming the exception, once trivy no longer finds what an exception in `.trivyignore` is for, so it's removed rather than left until its date (`run-prune-trivyignore.sh`).
+Once trivy no longer finds what an exception in `.trivyignore` is for, the nightly `jetstream-prune-trivyignore.yaml` workflow opens a pull request that removes it, rather than leaving it until its date (`run-prune-trivyignore.sh`). It keeps one pull request, on the `jetstream/prune-trivyignore` branch, so don't push to that. In an org that hasn't set up the [jetstream update App](jetstream-update.md), it fails instead, naming the exception.
 
 In Claude Code, `/jetstream-patch-vuln <ID>` works through a finding this way.

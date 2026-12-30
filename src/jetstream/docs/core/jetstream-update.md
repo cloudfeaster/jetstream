@@ -32,7 +32,9 @@ A repo in an org that hasn't set the workflow up takes a release by hand, on a b
 
 A push with `GITHUB_TOKEN` starts no workflows, so `jetstream lint` would never run on the pull request and it could never merge. So the workflow runs as a GitHub App that the org owns, as the [Dependabot alert sync](dependabot-alerts.md) does, but a separate one: this App can change a repo's code and workflows, and the alerts App can't. The workflow makes the commit through GitHub's API rather than with `git push`, so GitHub signs it.
 
-The workflow needs, in every repo that uses jetstream:
+The `jetstream-prune-*.yaml` workflows, which open pull requests that remove entries no longer needed ([github-actions.md](github-actions.md#scheduled-workflows)), run as the same App, but ask for no access to workflows.
+
+The workflows need, in every repo that uses jetstream:
 
 - the App installed on the repo;
 - the App's client ID, as the variable `JETSTREAM_UPDATE_APP_CLIENT_ID`;
@@ -40,8 +42,8 @@ The workflow needs, in every repo that uses jetstream:
 
 What a run does when something is missing depends on what it is:
 
-- **the variable isn't set**: the job is skipped, and nothing fails, because the org hasn't set the App up;
-- **the variable is set, but the repo doesn't have the App or the key**: the update fails on every run, jetstream's own repo included, so a repo that was missed is noticed.
+- **the variable isn't set**, because the org hasn't set the App up: the update is skipped, and nothing fails. The prune workflows still check, and fail if there's an entry to remove, naming it;
+- **the variable is set, but the repo doesn't have the App or the key**: the update and prune workflows fail on every run, jetstream's own repo included, so a repo that was missed is noticed.
 
 So if the variable is deleted, or a repo can't see it, updates stop without a failure: the run shows as skipped in the repo's Actions tab.
 

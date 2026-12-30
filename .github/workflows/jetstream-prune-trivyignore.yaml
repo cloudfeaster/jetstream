@@ -1,10 +1,14 @@
 ---
 # Written by `jetstream sync` (core pack); don't edit.
 #
-# Fails when an exception in the repo's .trivyignore no longer matches anything
-# trivy finds, naming it, so it's removed before its exp: date
-# (run-prune-trivyignore.sh). GitHub emails a failed run to whoever last changed
-# the schedule below.
+# Opens a pull request that removes each exception in the repo's .trivyignore that
+# no longer matches anything trivy finds, before its exp: date
+# (run-prune-trivyignore.sh), from the jetstream/prune-trivyignore
+# branch. It runs as the org's jetstream update App, as jetstream-update.yaml
+# does, so jetstream lint runs on the pull request. In an org that hasn't set the
+# App up, it fails instead, naming each one, and GitHub emails whoever last
+# changed the schedule below. .jetstream/docs/core/jetstream-update.md says how to
+# set the App up.
 name: jetstream prune trivyignore
 
 on:
@@ -23,12 +27,27 @@ jobs:
     name: jetstream prune trivyignore
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    # The App's private key is a secret of this environment, which only main can
+    # deploy to. Without the App, there's no environment.
+    environment: ${{ vars.JETSTREAM_UPDATE_APP_CLIENT_ID != '' && 'jetstream-update' || '' }}
     permissions:
       contents: read
     steps:
+      - name: Get a token for the jetstream update App
+        id: app-token
+        if: vars.JETSTREAM_UPDATE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        with:
+          client-id: ${{ vars.JETSTREAM_UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.JETSTREAM_UPDATE_APP_PRIVATE_KEY }}
+          # Only this repo, and only what this needs, even if the App is given more.
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          # The script commits through the API, not with git push.
           persist-credentials: false
 
       - name: Install uv
@@ -40,5 +59,12 @@ jobs:
       - name: Install jetstream and its tools
         run: uv sync --locked
 
+      - name: Open a pull request that removes redundant exceptions
+        if: vars.JETSTREAM_UPDATE_APP_CLIENT_ID != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: uv run --no-sync run-prune-trivyignore.sh --pull-request
+
       - name: Check each exception
+        if: vars.JETSTREAM_UPDATE_APP_CLIENT_ID == ''
         run: uv run --no-sync run-prune-trivyignore.sh
