@@ -12,6 +12,7 @@ import yaml
 from jetstream import cli, sync
 
 ROOT: Final[Path] = Path(__file__).parent.parent
+UV_FLOOR: Final[str] = tomllib.loads((ROOT / "src/jetstream/parts/core/pyproject.toml").read_text())["tool"]["uv"]["required-version"]
 
 PYPROJECT: Final[str] = f"""\
 [project]
@@ -394,7 +395,7 @@ def test_sync_adds_missing_keys_and_keeps_the_repos(repo: Path) -> None:
     assert text.startswith(PYPROJECT)  # the repo's keys and comments are untouched
     assert "[tool]\n" not in text  # no empty super-table header
     config: dict[str, Any] = pyproject_of(repo)
-    assert config["tool"]["uv"] == {"required-version": ">=0.13.5", "exclude-newer": "7 days"}
+    assert config["tool"]["uv"] == {"required-version": UV_FLOOR, "exclude-newer": "7 days"}
     assert config["tool"]["pytest"]["ini_options"]["markers"] == [
         "integration: slow tests that run-unit-tests.sh leaves out",
         "gpu: integration tests that are only practical with a GPU, which run-integration-tests.sh leaves out where there isn't one",
@@ -476,8 +477,8 @@ def test_a_repo_can_add_keys_to_jetstreams_tables(synced: Path) -> None:
 def test_check_names_a_missing_key(synced: Path) -> None:
     """A deleted jetstream key is named with the value jetstream sets."""
     pyproject: Path = synced / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text().replace('required-version = ">=0.13.5"\n', ""))
-    assert sync.check(synced) == ['pyproject.toml: [tool.uv] required-version is missing; jetstream sets ">=0.13.5"']
+    pyproject.write_text(pyproject.read_text().replace(f'required-version = "{UV_FLOOR}"\n', ""))
+    assert sync.check(synced) == [f'pyproject.toml: [tool.uv] required-version is missing; jetstream sets "{UV_FLOOR}"']
 
 
 def test_sync_deletes_a_table_jetstream_no_longer_sets(synced: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -501,7 +502,7 @@ def test_sync_deletes_a_key_jetstream_no_longer_sets(synced: Path, monkeypatch: 
     assert sync.check(synced) == ["pyproject.toml: [tool.uv] old-key isn't set by this jetstream release"]
 
     assert sync.sync(synced) == ["pyproject.toml"]
-    assert pyproject_of(synced)["tool"]["uv"] == {"required-version": ">=0.13.5", "exclude-newer": "7 days"}
+    assert pyproject_of(synced)["tool"]["uv"] == {"required-version": UV_FLOOR, "exclude-newer": "7 days"}
     assert sync.check(synced) == []
 
 
