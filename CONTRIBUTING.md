@@ -109,12 +109,14 @@ Dependabot updates the actions in the workflows jetstream ships (`src/jetstream/
 
 Every repo gets its uv floor from core's `[tool.uv] required-version` (`src/jetstream/parts/core/pyproject.toml`). It's a floor (`>=`), not a pin: uv refuses to run below it, locally and in CI (`astral-sh/setup-uv` reads it), and `cfg4dev.sh`'s `uv self update` keeps everyone above it without anyone bumping a pin.
 
-It has a ceiling too. Dependabot runs `uv lock` with the uv in [dependabot-core's uv Dockerfile](https://github.com/dependabot/dependabot-core/blob/main/uv/Dockerfile), so a floor above that uv makes every Dependabot uv update fail. The `uv floor` workflow checks every night with `bin/check-uv-floor.py --verbose`, and fails when the floor:
+It has a ceiling too. Dependabot runs `uv lock` with the uv in [dependabot-core's uv Dockerfile](https://github.com/dependabot/dependabot-core/blob/main/uv/Dockerfile), so a floor above that uv makes every Dependabot uv update fail. The `uv floor` workflow checks every night, and changes the floor when it:
 
-- is above Dependabot's uv: lower it to Dependabot's uv;
-- is a minor version or more behind Dependabot's uv (0.13.x when Dependabot is on 0.14.y): raise it to Dependabot's uv. Within a minor version it can lag, so a floor bump, which every repo takes in a release, comes a few times a year rather than with every uv release.
+- is above Dependabot's uv: it's lowered to Dependabot's uv;
+- is a minor version or more behind Dependabot's uv (0.13.x when Dependabot is on 0.14.y): it's raised to Dependabot's uv. Within a minor version it can lag, so a floor bump, which every repo takes in a release, comes a few times a year rather than with every uv release.
 
-To change it, edit `required-version` in core's part, run `jetstream sync` (jetstream's own `pyproject.toml` has the same key) and `uv lock`, and commit it as a `fix:`, so it's released.
+It runs `bin/update-uv-floor.sh`, which opens one `fix:` pull request, on the `uv-floor/update` branch, or updates the open one, and closes it once there's nothing to change, as `binary pins` does ([github-actions.md](.jetstream/docs/core/github-actions.md#scheduled-workflows) has the rule both follow). Before merging it, check that Dependabot already runs the new uv, as the pull request says how to: the Dockerfile can be ahead of what GitHub runs. The workflow fails only if it can't tell which uv the Dockerfile has.
+
+To change the floor by hand, run `bin/check-uv-floor.py --write`, or edit `required-version` in core's part, then run `jetstream sync` (jetstream's own `pyproject.toml` has the same key) and `uv lock`, and commit it as a `fix:`, so it's released. `bin/check-uv-floor.py --verbose` reports both versions without changing anything.
 
 ## Supported Python versions
 

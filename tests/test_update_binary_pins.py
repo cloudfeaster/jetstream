@@ -1,77 +1,33 @@
-"""Tests for bin/update-binary-pins.sh, run in a throwaway git repo with a fake gh and a fake update-binary.py."""
+"""Tests for bin/update-binary-pins.sh, and bin/bot-pull-request.sh through it, run in a throwaway git repo with a fake gh and a fake update-binary.py."""
 
 import json
-import os
-import shutil
 import subprocess
-import sys
 from pathlib import Path
 from typing import Final
 
 import pytest
 
+from . import fake_gh
+from .fake_gh import git
+
 pytestmark = pytest.mark.integration
 
-SCRIPT: Final[Path] = Path(__file__).parent.parent / "bin" / "update-binary-pins.sh"
-VENV_BIN: Final[Path] = Path(sys.prefix) / "bin"  # for jq
+SCRIPT: Final[str] = "update-binary-pins.sh"
 D2: Final[str] = "d2: 0.10.1 -> 0.11.0"
 MADO: Final[str] = "mado: 0.4.0 -> 0.5.0"
 D2_TITLE: Final[str] = "fix: bump d2 from 0.10.1 to 0.11.0"
-
-# A fake gh: it logs each call's arguments (the first line of each), keeps the
-# tree it's sent, and answers from its environment.
-GH: Final[str] = """\
-#!/usr/bin/env bash
-args="$*"
-echo "${args%%$'\\n'*}" >> "${LOG}"
-case "${args}" in
-    *"pulls?state=open"*) printf "%s" "${OPEN_PR}" ;;
-    *"/commits/binary-pins/update"*) echo "${PARENT}" ;;
-    *"git/trees"*) cp "$6" "${LOG}.tree"; echo tree-sha ;;
-    *"git/commits"*) echo commit-sha ;;
-    *"git/ref/heads"*) [[ -n "${BRANCH_EXISTS}" ]] ;;
-esac
-"""
-
-
-def git(repo: Path, *args: str) -> str:
-    """Run git in ``repo`` and return its output."""
-    return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()  # noqa: S603, S607 (only the tests' own arguments)
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """Return a git repo with the script and a binaries.toml, committed."""
-    folder: Path = tmp_path / "repo"
-    (folder / "bin").mkdir(parents=True)
-    shutil.copy(SCRIPT, folder / "bin")
-    (folder / "binaries.toml").write_text("old\n")
-    git(folder, "init", "--quiet")
-    git(folder, "add", ".")
-    git(folder, "commit", "--quiet", "--no-verify", "-m", "start")
-    return folder
+    return fake_gh.make_repo(tmp_path, SCRIPT, {"binaries.toml": "old\n"})
 
 
 def run(repo: Path, bumps: list[str], *, fails: bool = False, open_pr: str = "", parent: str = "", branch_exists: bool = False) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run the script with an update-binary.py that makes ``bumps``; return its result, and the calls it made to gh that change something."""
-    fake_bin: Path = repo.parent / "fake-bin"
-    fake_bin.mkdir()
-    (fake_bin / "gh").write_text(GH)
-    (fake_bin / "gh").chmod(0o755)
-    update: Path = repo / "bin" / "update-binary.py"
-    update.write_text("#!/usr/bin/env bash\n" + "".join(f'echo "{bump}"; echo new > binaries.toml\n' for bump in bumps) + f"exit {int(fails)}\n")
-    update.chmod(0o755)
-    log: Path = repo.parent / "gh.log"
-    env: dict[str, str] = {
-        **os.environ,
-        "PATH": f"{fake_bin}:{VENV_BIN}:{os.environ['PATH']}",
-        "LOG": str(log),
-        "OPEN_PR": open_pr,
-        "PARENT": parent,
-        "BRANCH_EXISTS": "yes" if branch_exists else "",
-    }
-    result: subprocess.CompletedProcess[str] = subprocess.run([repo / "bin" / SCRIPT.name], cwd=repo, env=env, check=False, capture_output=True, text=True)  # noqa: S603 (the script under test)
-    return result, [line for line in log.read_text().splitlines() if " -X " in line]
+    """Run the script with an update-binary.py that makes ``bumps``."""
+    fake_gh.write_command(repo / "bin" / "update-binary.py", "".join(f'echo "{bump}"; echo new > binaries.toml\n' for bump in bumps) + f"exit {int(fails)}\n")
+    return fake_gh.run(repo, SCRIPT, open_pr=open_pr, parent=parent, branch_exists=branch_exists)
 
 
 @pytest.mark.parametrize(
