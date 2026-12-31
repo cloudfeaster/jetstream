@@ -110,6 +110,20 @@ REMOVED_KEYS: Final[tuple[KeyPath, ...]] = (
 )
 
 
+# Config files a tool reads in place of the settings jetstream sets in
+# pyproject.toml, so the tool ignores them: each is the table it overrides, or
+# None for a file that replaces gitleaks' default rules. check() fails on one
+# when its table is one jetstream sets, and on a None one always.
+OVERRIDING_FILES: Final[dict[str, KeyPath | None]] = {
+    "ruff.toml": ("tool", "ruff"),
+    ".ruff.toml": ("tool", "ruff"),
+    ".coveragerc": ("tool", "coverage"),
+    "pytest.ini": ("tool", "pytest", "ini_options"),
+    ".pytest.ini": ("tool", "pytest", "ini_options"),
+    ".gitleaks.toml": None,
+}
+
+
 class SyncError(Exception):
     """A problem with the repo's setup, reported in one line."""
 
@@ -475,6 +489,14 @@ def differences(root: Path, want: Expected) -> list[str]:
                 f"pyproject.toml: {format_key(key_path)} is {tomlkit.item(actual).as_string()}; jetstream sets {tomlkit.item(value).as_string()}{others}",
             )
     found.extend(f"pyproject.toml: {format_removed(document, path)} isn't set by this jetstream release" for path in removed_keys(document))
+
+    for name, table in OVERRIDING_FILES.items():
+        if not (root / name).is_file():
+            continue
+        if table is None:
+            found.append(f"{name} replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore")
+        elif any(key_path[: len(table)] == table for key_path in want.pyproject_keys):
+            found.append(f"{name} overrides [{'.'.join(table)}], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete {name}")
     return found
 
 
