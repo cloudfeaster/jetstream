@@ -66,7 +66,9 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
-uv export --quiet --frozen --all-groups --all-extras --no-emit-project --no-emit-package cloudfeaster-jetstream > "${tmp}/requirements.txt"
+uv export --quiet --frozen --all-groups --all-extras --no-emit-project --no-emit-package cloudfeaster-jetstream > "${tmp}/export.txt"
+# without the packages from git or a local folder, as in run-pip-audit.sh
+sed -E '\#^(-e |[./]|[^ ]+ @ ).*[^\\]$#d' "${tmp}/export.txt" > "${tmp}/requirements.txt"
 # pip-audit exits 1 when it finds something, so only a missing report is a failure.
 pip-audit --requirement "${tmp}/requirements.txt" --disable-pip --progress-spinner off --format json --output "${tmp}/report.json" || true
 if [[ ! -s "${tmp}/report.json" ]]; then

@@ -704,6 +704,47 @@ def test_pip_audit_reads_jetstreams_and_the_repos_exceptions(repo: Path, run: Ru
     assert run(repo, "run-pip-audit.sh").returncode != 0
 
 
+def lock_local(repo: Path, *dependencies: str) -> None:
+    """Lock ``repo`` with ``dependencies``, and with packages from git, a folder and an editable folder; the last needs jinja2 3.1.4."""
+    other: Path = repo.parent / "from-git"
+    for folder, name, needs in ((other, "from-git", ""), (repo / "libs" / "local", "local", ""), (repo / "libs" / "editable", "editable", '"jinja2==3.1.4"')):
+        folder.mkdir(parents=True)
+        (folder / "pyproject.toml").write_text(f'[project]\nname = "{name}"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\ndependencies = [{needs}]\n\n[build-system]\nrequires = ["hatchling"]\n')
+    git(other, "init", "--quiet")
+    git(other, "add", ".")
+    git(other, "-c", "user.name=A", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "x")
+    pyproject: Path = repo / "pyproject.toml"
+    listed: str = ", ".join(f'"{dependency}"' for dependency in ("from-git", "local", "editable", *dependencies))
+    sources: str = f'from-git = {{git = "{other.as_uri()}"}}\nlocal = {{path = "libs/local"}}\neditable = {{path = "libs/editable", editable = true}}\n'
+    pyproject.write_text(PYTHON_PYPROJECT + f'\n[project]\nname = "a"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\ndependencies = [{listed}]\n\n[tool.uv.sources]\n{sources}')
+    uv: str | None = shutil.which("uv")
+    assert uv is not None
+    subprocess.run([uv, "lock", "--quiet"], cwd=repo, check=True)  # noqa: S603 (only the tests' own arguments)
+    git(repo, "add", ".")
+
+
+@pytest.mark.integration  # locks from PyPI, and looks up advisories
+def test_pip_audit_leaves_out_packages_from_git_and_folders_but_not_what_they_need(repo: Path, run: Run) -> None:
+    """A package that isn't from an index is named, not audited, and its own dependencies still are."""
+    lock_local(repo)
+    result: subprocess.CompletedProcess[str] = run(repo, "run-pip-audit.sh")
+    assert "does not contain a hash" not in result.stderr
+    for name in ("from-git @ git+file:", "./libs/local", "-e ./libs/editable"):
+        assert f"pip-audit: not from a package index, so not audited: {name}" in result.stderr
+    assert result.returncode == 1
+    assert "jinja2 3.1.4" in re.sub(" +", " ", result.stdout)
+
+
+@pytest.mark.integration  # locks from PyPI, and looks up advisories
+def test_prune_pip_audit_ignore_works_with_packages_from_git_and_folders(repo: Path, run: Run) -> None:
+    """The audit behind the prune leaves out the same packages."""
+    lock_local(repo)
+    add(repo, {".pip-audit-ignore": "CVE-2024-56326 exp:2099-01-01  # why\n"})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-prune-pip-audit-ignore.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "prune: .pip-audit-ignore: CVE-2024-56326: still needed" in result.stdout
+
+
 def test_pip_audit_fails_a_malformed_exception(repo: Path, run: Run) -> None:
     """An exception with something other than exp:YYYY-MM-DD after its ID fails, naming the file."""
     add(repo, {".pip-audit-ignore": "PYSEC-2026-1 2026-12-01\n"})

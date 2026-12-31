@@ -44,6 +44,11 @@ done
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 requirements="${tmp}/requirements.txt"
-uv export --quiet --frozen --all-groups --all-extras --no-emit-project --no-emit-package cloudfeaster-jetstream > "${requirements}"
+uv export --quiet --frozen --all-groups --all-extras --no-emit-project --no-emit-package cloudfeaster-jetstream > "${tmp}/export.txt"
+# Nor has a package from git or a local folder, which uv lists without a hash,
+# and pip-audit then rejects the whole file. Their dependencies are still audited.
+no_hash='^(-e |[./]|[^ ]+ @ ).*[^\\]$'
+grep -E "${no_hash}" "${tmp}/export.txt" | sed 's/^/pip-audit: not from a package index, so not audited: /' >&2 || true
+sed -E "\#${no_hash}#d" "${tmp}/export.txt" > "${requirements}"
 
 pip-audit --requirement "${requirements}" --disable-pip --progress-spinner off ${ignores[@]+"${ignores[@]}"}
