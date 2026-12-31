@@ -61,7 +61,7 @@ A program that isn't an apt package, such as a pinned release downloaded from it
 
 `jetstream sync` writes the files jetstream owns into the repo, from the packs in `pyproject.toml`'s `[tool.jetstream] packs` and the jetstream release the repo pins. `jetstream check` fails, naming each file, if the repo differs from what `sync` would write. It runs as a pre-commit hook and in CI, so a change to a file jetstream owns can't merge.
 
-`jetstream check` also fails if the repo has a config file that makes a tool ignore what jetstream sets in `pyproject.toml`, such as a `pytest.ini`, a `.coveragerc`, a `setup.cfg` with `[coverage:...]` sections, or a `ruff.toml` in any folder with Python files, or a `.gitleaks.toml`, which replaces gitleaks' own rules. Put the repo's settings for these tools in the root's `pyproject.toml`, next to jetstream's.
+`jetstream check` also fails if the repo has a config file that makes a tool ignore what jetstream sets in `pyproject.toml`, such as a `pytest.ini`, a `.coveragerc`, a `setup.cfg` with `[coverage:...]` sections, or a `ruff.toml` in any folder with Python files, or a `.gitleaks.toml`, which replaces gitleaks' own rules. Put the repo's settings for these tools in the root's `pyproject.toml`, next to jetstream's. A folder of SQL can have a sqlfluff config of its own, such as a `.sqlfluff` with another `dialect`, as long as it doesn't change a key jetstream sets.
 
 To change one of those files, change it in jetstream, then bump the repo's jetstream pin and run `jetstream sync`.
 

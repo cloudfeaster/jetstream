@@ -568,6 +568,48 @@ def test_a_ruff_config_outside_the_repos_own_code_is_not_a_difference(synced_pyt
     assert sync.check(synced_python) == []
 
 
+KEYWORDS: Final[str] = "[tool.sqlfluff.rules.capitalisation.keywords] capitalisation_policy"
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "keys"),
+    [
+        (".sqlfluff", "[sqlfluff:rules:capitalisation.keywords]\ncapitalisation_policy = lower\n", [KEYWORDS]),
+        ("setup.cfg", "[metadata]\nname = x\n[sqlfluff:rules:capitalisation.keywords]\ncapitalisation_policy = lower\n", [KEYWORDS]),
+        ("tox.ini", "[sqlfluff]\nmax_line_length = 80\n", ["[tool.sqlfluff.core] max_line_length"]),
+        ("pep8.ini", "[sqlfluff]\nexclude_rules = ST06,LT01\n", ["[tool.sqlfluff.core] exclude_rules"]),
+        ("pyproject.toml", '[tool.sqlfluff.rules.capitalisation.keywords]\ncapitalisation_policy = "lower"\n[tool.sqlfluff.core]\nmax_line_length = 80\n', ["[tool.sqlfluff.core] max_line_length", KEYWORDS]),
+    ],
+)
+@pytest.mark.parametrize("query", ["deep/q.sql", "q.sql.j2"])
+def test_check_names_a_subfolders_sqlfluff_config_that_changes_jetstreams_keys(synced: Path, name: str, text: str, keys: list[str], query: str) -> None:
+    """Sqlfluff merges each folder's config over its parent's, so one that changes a key jetstream sets is named, if there's SQL in or below it."""
+    folder: Path = synced / "db" / "queries"
+    (folder / "deep").mkdir(parents=True)
+    (folder / name).write_text(text)
+    assert sync.check(synced) == []  # it applies to no SQL file
+    (folder / query).write_text("")
+    assert sync.check(synced) == [f"db/queries/{name} changes {key}, which jetstream sets in the root's pyproject.toml, for the SQL files in db/queries/; remove it there" for key in keys]
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        (".sqlfluff", "[sqlfluff]\ndialect = bigquery\nmax_line_length = 256\n[sqlfluff:templater:jinja:context]\ntable = t\n"),
+        ("pyproject.toml", '[tool.sqlfluff.core]\ndialect = "bigquery"\ntemplater = "jinja"\n'),
+        (".sqlfluff", "not ini"),
+        ("pyproject.toml", "not toml ["),
+    ],
+    ids=["ini", "toml", "malformed-ini", "malformed-toml"],
+)
+def test_a_subfolders_sqlfluff_config_can_set_the_repos_own_keys(synced: Path, name: str, text: str) -> None:
+    """A folder can have its own dialect and templater context, and say again what jetstream sets; sqlfluff itself reports a file that doesn't parse."""
+    (synced / "db").mkdir()
+    (synced / "db" / name).write_text(text)
+    (synced / "db" / "q.sql").write_text("")
+    assert sync.check(synced) == []
+
+
 def test_a_config_file_for_a_tool_jetstream_doesnt_set_is_not_a_difference(synced: Path) -> None:
     """Ruff and coverage configs are fine in a repo whose packs don't set [tool.ruff] or [tool.coverage]."""
     (synced / "ruff.toml").write_text("[lint]\n")
