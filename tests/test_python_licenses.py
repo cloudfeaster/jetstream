@@ -136,6 +136,32 @@ def test_requirement_name_rejects_a_line_that_isnt_a_requirement() -> None:
         python_licenses.requirement_name("-e ./packages/a")
 
 
+def local_project(folder: Path, text: str) -> None:
+    """Write a pyproject.toml holding ``text`` in ``folder``."""
+    folder.mkdir(parents=True)
+    (folder / "pyproject.toml").write_text(text)
+
+
+@pytest.mark.parametrize("line", ["./libs/foo", "-e ./libs/foo", "./libs/foo ; sys_platform == 'linux'", "./wheels/Foo_Bar-1.0-py3-none-any.whl"])
+def test_a_local_dependency_is_checked_by_its_own_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line: str) -> None:
+    """A dependency from a folder or a wheel in the repo is checked like any other, under the name it's installed by."""
+    monkeypatch.chdir(tmp_path)
+    local_project(tmp_path / "libs" / "foo", '[project]\nname = "Foo.Bar"\n')
+    bad: Callable[[str], Message] = installed({"foo-bar": [("License-Expression", "GPL-3.0-only")]})
+    assert python_licenses.failures(["foo-bar"], f"{line}\n", {}, bad) == ["foo-bar 1.0: GPL-3.0-only isn't allowed in a direct product dependency"]
+    good: Callable[[str], Message] = installed({"foo-bar": [("License-Expression", "MIT")]})
+    assert python_licenses.failures(["foo-bar"], f"{line}\n", {}, good) == []
+
+
+@pytest.mark.parametrize("line", ["./gone", "-e ./no-project", "./broken", "./wheels/foo.tar.gz"])
+def test_a_local_dependency_with_no_name_fails_in_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line: str) -> None:
+    """One whose name can't be read is reported as a failure, not a traceback."""
+    monkeypatch.chdir(tmp_path)
+    local_project(tmp_path / "no-project", "[tool.uv]\n")
+    local_project(tmp_path / "broken", "not toml [")
+    assert python_licenses.failures([], f"{line}\n", {}, installed({})) == [f"{line}: can't tell which package this is, so its license can't be checked"]
+
+
 @pytest.mark.parametrize(("export", "status", "output"), [("tomlkit==0.15.2\n", 0, ""), ("yamllint==1.38.0\n", 1, "GPL-3.0-or-later isn't allowed in a transitive product dependency")])
 def test_main_reads_the_export_and_the_installed_packages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], export: str, status: int, output: str) -> None:
     """The command reads the export from standard input and each license from the installed package (here, jetstream's own .venv), printing each failure."""

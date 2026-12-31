@@ -1,7 +1,8 @@
 """The python pack's license check of a repo's product dependencies, run by its ``run-python-licenses.sh``.
 
 A repo's product dependencies are its ``[project] dependencies`` and theirs:
-what ``uv export --no-dev`` lists. Each must have a license licensing.md allows
+what ``uv export --no-dev`` lists, without the members of the repo's own uv
+workspace, which are its code. Each must have a license licensing.md allows
 in a product, with MPL-2.0 for a transitive dependency only. Dev dependencies,
 jetstream and the tools it installs among them, are development tools, so they
 aren't checked.
@@ -24,7 +25,7 @@ fails if it hasn't, since the ``.venv`` is out of date.
 Usage, with the export on standard input, printing each package that fails
 (exit 1)::
 
-    uv export --frozen --no-dev --no-emit-project --no-hashes | python -m jetstream.python_licenses PYPROJECT
+    uv export --frozen --no-dev --no-emit-workspace --no-hashes | python -m jetstream.python_licenses PYPROJECT
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from jetstream import distributed, npm_licenses
-from jetstream.sync import SyncError, subtable
+from jetstream.sync import SyncError, read_pyproject, subtable
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -77,6 +78,18 @@ def requirement_name(requirement: str) -> str:
     return canonical(match.group())
 
 
+def local_name(line: str) -> str | None:
+    """Return the normalized name of the package an export's ``line`` such as ``-e ./libs/foo`` or ``./foo-1.0-py3-none-any.whl`` installs, or None if it can't be read."""
+    path: Path = Path(line.split(" ; ", maxsplit=1)[0].removeprefix("-e ").strip())
+    if path.suffix == ".whl":
+        return canonical(path.name.split("-")[0])
+    try:
+        name: TOMLValue | None = subtable(read_pyproject(path), "project").get("name")
+    except SyncError:
+        return None
+    return canonical(name) if isinstance(name, str) else None
+
+
 def load_reviewed() -> dict[str, str]:
     """Return python-licenses.toml's reviewed licenses, by normalized package name."""
     reviewed: dict[str, str] = tomllib.loads((files("jetstream") / REVIEWED_FILE).read_text())["reviewed"]
@@ -103,13 +116,16 @@ def failures(
     reviewed: dict[str, str],
     metadata: Callable[[str], PackageMetadata | Message] = importlib.metadata.metadata,
 ) -> list[str]:
-    """Return a line for each package in ``export`` whose license isn't allowed; ``dependencies`` are the repo's direct ones."""
+    """Return a line for each package in ``export`` whose license isn't allowed; ``dependencies`` are the repo's direct ones, and local paths are relative to the current directory."""
     direct: set[str] = {requirement_name(dependency) for dependency in dependencies}
     found: list[str] = []
     for line in export.splitlines():
         if not line or line[0].isspace() or line.startswith("#"):
             continue  # uv's comments
-        name: str = requirement_name(line)
+        name: str | None = local_name(line) if line.startswith(("-e ", ".", "/")) else requirement_name(line)
+        if name is None:
+            found.append(f"{line}: can't tell which package this is, so its license can't be checked")
+            continue
         try:
             package: PackageMetadata | Message = metadata(name)
         except importlib.metadata.PackageNotFoundError:

@@ -765,6 +765,19 @@ def test_python_licenses_passes_a_project_with_no_dependencies(repo: Path, run: 
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_python_licenses_leaves_out_workspace_members(repo: Path, run: Run) -> None:
+    """A member of the repo's own uv workspace is the repo's code, so it isn't checked as a dependency."""
+    (repo / "packages" / "member").mkdir(parents=True)
+    (repo / "packages" / "member" / "pyproject.toml").write_text(f'[project]\nname = "member"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\n\n[build-system]\nrequires = ["hatchling"]\n')
+    pyproject: str = f'[project]\nname = "a"\nversion = "0"\nrequires-python = "{THIS_PYTHON}"\ndependencies = ["member"]\n\n[tool.uv.workspace]\nmembers = ["packages/*"]\n\n[tool.uv.sources]\nmember = {{workspace = true}}\n'
+    add(repo, {"pyproject.toml": pyproject})
+    uv: str | None = shutil.which("uv")
+    assert uv is not None
+    subprocess.run([uv, "lock", "--quiet"], cwd=repo, check=True)  # noqa: S603 (only the tests' own arguments)
+    result: subprocess.CompletedProcess[str] = run(repo, "run-python-licenses.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.integration  # locks from PyPI
 def test_python_licenses_passes_allowed_and_reviewed_licenses(repo: Path, run: Run) -> None:
     """An MIT dependency passes, as does Jinja2, whose metadata only says BSD but whose license python-licenses.toml records."""
