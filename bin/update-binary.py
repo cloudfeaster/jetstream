@@ -124,8 +124,8 @@ def github_api(path: str) -> object:
         if token and e.code == HTTPStatus.FORBIDDEN and "IP allow list" in error:
             raise AllowListError(error) from e
         raise UpdateError(error) from e
-    except urllib.error.URLError as e:
-        msg: str = f"GitHub API {path}: {e.reason}"
+    except OSError as e:  # a URLError, or a timeout while waiting for the response
+        msg: str = f"GitHub API {path}: {getattr(e, 'reason', e)}"
         raise UpdateError(msg) from e
 
 
