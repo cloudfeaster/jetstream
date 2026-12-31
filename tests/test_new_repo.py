@@ -166,6 +166,7 @@ def test_new_repo_writes_nothing_into_a_repo_that_has_files(empty: Path) -> None
         (" ", ("core",), None, None, "description can't be empty"),
         (DESCRIPTION, ("core",), "bad name", None, "isn't a valid project name"),
         (DESCRIPTION, ("core", "python"), "1st-repo", None, "can't be a Python package name"),
+        (DESCRIPTION, ("core", "python"), "class", None, "can't be a Python package name"),
         (DESCRIPTION, ("core", "redirect"), None, None, "the redirect pack needs a target"),
         (DESCRIPTION, ("core",), None, TARGET, "only the redirect pack has a target"),
         (DESCRIPTION, ("core", "redirect"), None, "https://example.com/", "isn't https://"),
