@@ -46,7 +46,7 @@ To tell whether you're in jetstream itself, check `pyproject.toml`'s `[project] 
 
 ## 3a. A vulnerability in jetstream's tools
 
-**In a repo that uses jetstream:** stop. Tell the user the fix belongs in jetstream, to make with `/jetstream-patch-vuln` in a clone of jetstream. The repo's scans keep failing until it takes a jetstream release that fixes the vulnerability or adds an exception for it. That's deliberate: never add a `.trivyignore` entry for it, and never pin or upgrade one of jetstream's dependencies in the repo. Check whether that release is already out: `gh pr list --search cloudfeaster-jetstream` shows Dependabot's bump. Close any Dependabot pull request that bumps one of jetstream's dependencies rather than jetstream itself.
+**In a repo that uses jetstream:** stop. Tell the user the fix belongs in jetstream, to make with `/jetstream-patch-vuln` in a clone of jetstream. The repo's scans keep failing until it takes a jetstream release that fixes the vulnerability or adds an exception for it. That's deliberate: never add a `.trivyignore` entry for it, and never pin or upgrade one of jetstream's dependencies in the repo. Check whether that release is already out: `gh pr list --head jetstream/update` shows the pull request for it, which `jetstream-update.yaml` opens by the morning after a release (`gh workflow run jetstream-update.yaml` runs it now). Close any Dependabot pull request that bumps one of jetstream's dependencies rather than jetstream itself.
 
 **In jetstream:** every repo resolves jetstream's dependencies in its own lockfile, so a fix has to be a requirement in jetstream's `pyproject.toml`, which every repo's resolution must meet. Upgrading jetstream's own `uv.lock` alone doesn't reach any other repo.
 
