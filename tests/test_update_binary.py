@@ -417,6 +417,18 @@ def test_github_api_errors_say_why(monkeypatch: pytest.MonkeyPatch, error: urlli
     assert str(raised.value) == expected
 
 
+@pytest.mark.parametrize("error", [urllib.error.URLError("timed out"), TimeoutError("timed out")], ids=["connecting", "reading"])
+def test_a_github_api_timeout_is_one_line(monkeypatch: pytest.MonkeyPatch, error: OSError) -> None:
+    """A timeout while connecting is a URLError, and one while waiting for the response a plain TimeoutError; both are an UpdateError."""
+
+    def fail(*_args: object, **_kwargs: object) -> NoReturn:
+        raise error
+
+    monkeypatch.setattr(update_binary.urllib.request, "urlopen", fail)
+    with pytest.raises(update_binary.UpdateError, match=r"^GitHub API x: timed out$"):
+        update_binary.github_api("x")
+
+
 IP_ALLOW_LIST: Final[bytes] = b'{"message": "Although you appear to have the correct authorization credentials, the `owner` organization has an IP allow list enabled, and your IP address is not permitted to access this resource."}'
 
 

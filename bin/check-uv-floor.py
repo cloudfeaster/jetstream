@@ -65,8 +65,8 @@ def fetch_dockerfile() -> str:
     try:
         with urllib.request.urlopen(DOCKERFILE_URL, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             return response.read().decode()
-    except urllib.error.URLError as e:
-        msg: str = f"{DOCKERFILE_URL}: {e.reason}"
+    except OSError as e:  # a URLError, or a timeout while waiting for the response
+        msg: str = f"{DOCKERFILE_URL}: {getattr(e, 'reason', e)}"
         raise FloorError(msg) from e
 
 

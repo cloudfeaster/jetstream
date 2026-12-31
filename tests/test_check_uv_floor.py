@@ -3,8 +3,9 @@
 import importlib.machinery
 import importlib.util
 import types
+import urllib.error
 from pathlib import Path
-from typing import Final
+from typing import Final, NoReturn
 
 import pytest
 
@@ -101,3 +102,15 @@ def test_write_needs_a_line_it_can_replace(tmp_path: Path, monkeypatch: pytest.M
     assert check_uv_floor.main(["--write"]) == 1
     assert "expected one line" in capsys.readouterr().err
     assert pyproject.read_text() == "[tool.uv]\nrequired-version = '>=0.13.5'\n"
+
+
+@pytest.mark.parametrize("error", [urllib.error.URLError("timed out"), TimeoutError("timed out")], ids=["connecting", "reading"])
+def test_a_timeout_is_one_line(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], error: OSError) -> None:
+    """A timeout while connecting is a URLError, and one while waiting for the response a plain TimeoutError; both are one line, not a traceback."""
+
+    def fail(*_args: object, **_kwargs: object) -> NoReturn:
+        raise error
+
+    monkeypatch.setattr(check_uv_floor.urllib.request, "urlopen", fail)
+    assert check_uv_floor.main([]) == 1
+    assert capsys.readouterr().err == f"*** {check_uv_floor.DOCKERFILE_URL}: timed out\n"
