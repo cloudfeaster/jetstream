@@ -135,7 +135,11 @@ if [[ -n "${manifest_pages}" ]]; then
     inputs+=("${manifest_links}")
 fi
 
-# lychee runs in work, so it names each page by its path in .dist.
+# lychee runs in work, so it names each page by its path in .dist. It reads
+# .lycheeignore from the folder it runs in.
+if [[ -f .lycheeignore ]]; then
+    ln -s "${toplevel}/.lycheeignore" "${work}/.lycheeignore"
+fi
 cd "${work}"
 lychee \
     --no-progress \
