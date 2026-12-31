@@ -3,7 +3,8 @@
 # Report each [tool.uv] constraint-dependencies entry that no longer changes
 # what uv locks, and fail if there's one, so it's removed. A constraint is a
 # floor, "foo>=1.2.3", and it's redundant once nothing the dependencies allow
-# is older: a copy of the project with "foo<1.2.3" in its place can't lock.
+# is older: a copy of the project with "foo<1.2.3" in its place can't lock. So
+# is one for a package that's no longer in uv.lock.
 # The trials never change the repo's own pyproject.toml and uv.lock.
 #
 # With --pull-request, remove the redundant ones instead of failing, and open a
@@ -75,7 +76,13 @@ for i in "${!constraints[@]}"; do
     fresh_copy
     index=$((i - ${#redundant[@]})) # in what's left
     inverse="$(python -I -m jetstream.prune invert-constraint "${copy}/pyproject.toml" "${index}")"
-    if uv lock --quiet --directory "${copy}" 2> "${tmp}/log"; then
+    package="${inverse%%<*}"
+    locked="$(python -I -m jetstream.prune locked-version uv.lock "${package}")"
+    if [[ -z "${locked}" ]]; then
+        echo "prune: ${constraints[i]}: redundant, so remove it (uv.lock has no ${package})"
+        redundant+=("${constraints[i]}")
+        python -I -m jetstream.prune remove-constraint "${pruned}/pyproject.toml" "${index}"
+    elif uv lock --quiet --directory "${copy}" 2> "${tmp}/log"; then
         echo "prune: ${constraints[i]}: still needed (${inverse} locks)"
     elif grep -q "No solution found" "${tmp}/log"; then
         echo "prune: ${constraints[i]}: redundant, so remove it (nothing the dependencies allow is older)"
@@ -102,7 +109,7 @@ if [[ ${#redundant[@]} -eq 1 ]]; then
     title="chore: remove the redundant uv constraint ${redundant[0]}"
 fi
 {
-    echo "Removes each \`[tool.uv] constraint-dependencies\` entry that no longer changes what uv locks, since nothing the dependencies allow is older:"
+    echo "Removes each \`[tool.uv] constraint-dependencies\` entry that no longer changes what uv locks, since nothing the dependencies allow is older, or they no longer need the package:"
     echo
     printf -- "- \`%s\`\n" "${redundant[@]}"
     echo

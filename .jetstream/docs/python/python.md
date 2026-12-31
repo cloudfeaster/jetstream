@@ -65,7 +65,7 @@ Two `[tool.uv]` lists in `pyproject.toml` hold entries that are only needed for 
 
 | Workflow | Checks | Redundant when |
 |---|---|---|
-| `jetstream-prune-constraints.yaml` | `constraint-dependencies`, each a floor such as `"foo>=1.2.3",  # CVE-2026-12345` | the dependencies allow nothing older: a copy of the project with `foo<1.2.3` instead can't lock |
+| `jetstream-prune-constraints.yaml` | `constraint-dependencies`, each a floor such as `"foo>=1.2.3",  # CVE-2026-12345` | the dependencies allow nothing older: a copy of the project with `foo<1.2.3` instead can't lock; or `foo` is no longer in `uv.lock` |
 | `jetstream-prune-exclude-newer-package.yaml` | `exclude-newer-package` overrides, each letting a package past the 7-day cooldown | the version it let in has cleared the cooldown: a copy of the project without it locks the same version |
 
 They check a copy of `pyproject.toml` and `uv.lock`. To check the entries yourself, without changing the repo, run `run-prune-constraints.sh` or `run-prune-exclude-newer-package.sh`.

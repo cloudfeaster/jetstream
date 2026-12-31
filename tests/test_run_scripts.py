@@ -833,6 +833,16 @@ def test_prune_constraints_names_only_the_redundant_one(repo: Path, run: Run) ->
 
 
 @pytest.mark.integration  # locks from PyPI
+def test_prune_constraints_names_one_for_a_package_nothing_needs(repo: Path, run: Run) -> None:
+    """A floor for a package that's no longer in uv.lock is redundant, though the project locks with its inverse."""
+    lock_project(repo, 'constraint-dependencies = [\n    "Tomli_W>=1.1.0",\n    "jinja2>=3.1.6",\n]\n')
+    result: subprocess.CompletedProcess[str] = run(repo, "run-prune-constraints.sh")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "prune: Tomli_W>=1.1.0: redundant, so remove it (uv.lock has no Tomli_W)" in result.stdout
+    assert "prune: jinja2>=3.1.6: still needed" in result.stdout
+
+
+@pytest.mark.integration  # locks from PyPI
 def test_prune_exclude_newer_package_names_an_override_that_changes_nothing(repo: Path, run: Run) -> None:
     """An override for a package locked at an old release is redundant."""
     lock_project(repo, 'exclude-newer = "7 days"\nexclude-newer-package = { flask = "2026-11-19T00:00:00Z" }\n')
