@@ -12,10 +12,9 @@ A site is published, so a repo with the website or redirect pack can't set it.
 
 from __future__ import annotations
 
-import tomllib
 from typing import TYPE_CHECKING, Final
 
-from jetstream.sync import SyncError, subtable
+from jetstream.sync import SyncError, read_pyproject, subtable
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -45,12 +44,4 @@ def from_config(config: TOMLTable) -> bool:
 
 def read(root: Path) -> bool:
     """Return ``root``'s ``[tool.jetstream] distributed``, as ``from_config`` does."""
-    try:
-        config: TOMLTable = tomllib.loads((root / "pyproject.toml").read_text())
-    except FileNotFoundError as e:
-        msg: str = f"no pyproject.toml in {root}"
-        raise SyncError(msg) from e
-    except tomllib.TOMLDecodeError as e:
-        msg: str = f"can't parse pyproject.toml: {e}"
-        raise SyncError(msg) from e
-    return from_config(config)
+    return from_config(read_pyproject(root))

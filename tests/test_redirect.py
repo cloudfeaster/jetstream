@@ -87,3 +87,16 @@ def test_cli_build_redirect_reports_a_bad_target_in_one_line(repo: Path, tmp_pat
     monkeypatch.chdir(repo)
     assert cli.main(["build-redirect", str(tmp_path / "site")]) == cli.EXIT_ERROR
     assert capsys.readouterr().err == f'*** jetstream: [tool.jetstream.redirect] target is "http://example.com", which isn\'t {redirect.TARGET_FORM}\n'
+
+
+@pytest.mark.parametrize(("text", "message"), [(None, "no pyproject.toml in "), ("not toml [", "can't parse pyproject.toml: ")], ids=["missing", "malformed"])
+def test_cli_build_redirect_reports_a_bad_pyproject_in_one_line(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], text: str | None, message: str) -> None:
+    """A pyproject.toml that's missing or doesn't parse is one line, with the error exit status, not a traceback."""
+    (repo / "pyproject.toml").unlink()
+    if text is not None:
+        (repo / "pyproject.toml").write_text(text)
+    monkeypatch.chdir(repo)
+    assert cli.main(["build-redirect", str(tmp_path / "site")]) == cli.EXIT_ERROR
+    err: str = capsys.readouterr().err
+    assert err.startswith(f"*** jetstream: {message}")
+    assert err.count("\n") == 1
