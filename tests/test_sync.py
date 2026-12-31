@@ -575,19 +575,22 @@ def test_a_config_file_for_a_tool_jetstream_doesnt_set_is_not_a_difference(synce
         ('[tool.ruff]\nlint.select = ["E"]\n', "tool.ruff.lint"),
         ("[tool.ruff]\nlint.pylint.max-args = 3\nline-length = 88\n", "tool.ruff.lint"),
         ("[tool]\nruff.line-length = 88\n", "tool.ruff"),
+        ('[tool.ruff]\nlint = {select = ["E"]}\n', "tool.ruff.lint"),
+        ("[tool]\nruff = {line-length = 88}\n", "tool.ruff"),
     ],
 )
-def test_sync_stops_at_dotted_keys_it_cant_add_to(repo: Path, text: str, table: str) -> None:
-    """Rather than write a broken pyproject.toml, sync names the table to write under a header, and leaves the file as it was."""
+def test_sync_stops_at_a_table_it_cant_add_to(repo: Path, text: str, table: str) -> None:
+    """Rather than write a broken pyproject.toml, sync names the table to write under a header, and writes nothing."""
     pyproject: Path = repo / "pyproject.toml"
     before: str = pyproject.read_text().replace('packs = ["core"]', 'packs = ["core", "python"]') + "\n" + text
     pyproject.write_text(before)
-    with pytest.raises(sync.SyncError, match=re.escape(f"write {table}'s keys under a [{table}] header, not as dotted keys")):
+    with pytest.raises(sync.SyncError, match=re.escape(f"write {table}'s keys under a [{table}] header, not as dotted keys or an inline table")):
         sync.sync(repo)
     assert pyproject.read_text() == before
+    assert sorted(path.name for path in repo.iterdir()) == [".git", "pyproject.toml"]
 
 
-def test_sync_finishes_once_the_dotted_keys_are_under_a_header(repo: Path) -> None:
+def test_sync_finishes_once_the_table_is_under_a_header(repo: Path) -> None:
     """Doing what the error says is enough."""
     pyproject: Path = repo / "pyproject.toml"
     pyproject.write_text(pyproject.read_text().replace('packs = ["core"]', 'packs = ["core", "python"]') + '\n[tool.ruff.lint]\nselect = ["E"]\n')

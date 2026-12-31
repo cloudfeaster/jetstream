@@ -423,17 +423,17 @@ def set_key_safely(document: tomlkit.TOMLDocument, path: KeyPath, value: TOMLVal
 
     tomlkit can't add to a table written as dotted keys (``lint.select = []``
     under ``[tool.ruff]``): it writes the new key somewhere else, or a file that
-    doesn't parse.
+    doesn't parse. It refuses to add one to an inline table (``lint = {}``).
     """
     want: dict[KeyPath, TOMLValue] = {**flatten(tomllib.loads(tomlkit.dumps(document))), path: value}
     existing: KeyPath = next((path[:depth] for depth in range(len(path) - 1, 0, -1) if node_at(document, path[:depth]) is not None), path[:-1])
-    set_key(document, path, value)
     try:
+        set_key(document, path, value)
         correct: bool = flatten(tomllib.loads(tomlkit.dumps(document))) == want
-    except tomllib.TOMLDecodeError:
+    except ValueError:  # from tomlkit, or tomllib's TOMLDecodeError
         correct = False
     if not correct:
-        msg: str = f"pyproject.toml: can't set {format_key(path)} without breaking the file: write {'.'.join(existing)}'s keys under a [{'.'.join(existing)}] header, not as dotted keys, and run `jetstream sync` again"
+        msg: str = f"pyproject.toml: can't set {format_key(path)} without breaking the file: write {'.'.join(existing)}'s keys under a [{'.'.join(existing)}] header, not as dotted keys or an inline table, and run `jetstream sync` again"
         raise SyncError(msg)
 
 
@@ -450,6 +450,20 @@ def accepted(path: KeyPath, value: TOMLValue) -> tuple[TOMLValue, ...]:
 def removed_keys(document: tomlkit.TOMLDocument) -> list[KeyPath]:
     """Return the paths in REMOVED_KEYS that ``document`` still has."""
     return [path for path in REMOVED_KEYS if get_key(document, path)[0]]
+
+
+def synced_pyproject(text: str, want: Expected) -> str:
+    """Return pyproject.toml's ``text`` with jetstream's keys set, and those it no longer sets deleted."""
+    document: tomlkit.TOMLDocument = tomlkit.parse(text)
+    for path in removed_keys(document):
+        del table_at(document, path[:-1])[path[-1]]
+    for key_path, value in want.pyproject_keys.items():
+        present: bool
+        actual: object
+        present, actual = get_key(document, key_path)
+        if not present or actual not in accepted(key_path, value):
+            set_key_safely(document, key_path, value)
+    return tomlkit.dumps(document)
 
 
 def format_removed(document: tomlkit.TOMLDocument, path: KeyPath) -> str:
@@ -574,6 +588,10 @@ def differences(root: Path, want: Expected) -> list[str]:
 def sync(root: Path) -> list[str]:
     """Write everything jetstream owns into the repo at ``root``; return what changed."""
     want: Expected = expected(read_packs(root))
+    # Work out the two files that can be an error first, so an error leaves the repo as it was.
+    gitignore: Path = root / ".gitignore"
+    gitignore_text: str = synced_gitignore(gitignore.read_text() if gitignore.is_file() else "", want.gitignore_block)
+    pyproject_text: str = synced_pyproject((root / "pyproject.toml").read_text(), want)
     changed: list[str] = []
 
     for path, owned in sorted(want.files.items()):
@@ -596,26 +614,12 @@ def sync(root: Path) -> list[str]:
         if skill.is_dir() and not any(skill.iterdir()):
             skill.rmdir()
 
-    gitignore: Path = root / ".gitignore"
-    text: str = gitignore.read_text() if gitignore.is_file() else ""
-    updated: str = synced_gitignore(text, want.gitignore_block)
-    if updated != text:
-        gitignore.write_text(updated)
+    if gitignore_text != (gitignore.read_text() if gitignore.is_file() else ""):
+        gitignore.write_text(gitignore_text)
         changed.append(".gitignore")
 
-    pyproject: Path = root / "pyproject.toml"
-    original: str = pyproject.read_text()
-    document: tomlkit.TOMLDocument = tomlkit.parse(original)
-    for path in removed_keys(document):
-        del table_at(document, path[:-1])[path[-1]]
-    for key_path, value in want.pyproject_keys.items():
-        present: bool
-        actual: object
-        present, actual = get_key(document, key_path)
-        if not present or actual not in accepted(key_path, value):
-            set_key_safely(document, key_path, value)
-    if tomlkit.dumps(document) != original:
-        pyproject.write_text(tomlkit.dumps(document))
+    if pyproject_text != (root / "pyproject.toml").read_text():
+        (root / "pyproject.toml").write_text(pyproject_text)
         changed.append("pyproject.toml")
     return changed
 
