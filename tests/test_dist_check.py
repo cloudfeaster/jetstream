@@ -108,6 +108,9 @@ def test_what_a_site_shouldnt_publish_fails(tmp_path: Path) -> None:
             ".git/config": b"",
             ".git/HEAD": b"",
             "about/.well-known/x": b"",
+            ".well-known/security.txt": b"",
+            ".well-known/.env": b"KEY=1",
+            ".well-known/.git/config": b"",
             "logo.png": png(b"tEXt"),
             "photo.jpg": jpeg(b"Exif\x00\x00II"),
         },
@@ -115,6 +118,8 @@ def test_what_a_site_shouldnt_publish_fails(tmp_path: Path) -> None:
     assert dist_check.problems(dist) == [
         "dist/.env: a hidden file",
         "dist/.git: a hidden folder",
+        "dist/.well-known/.env: a hidden file",
+        "dist/.well-known/.git: a hidden folder",
         "dist/_astro/a.js.map: a source map",
         "dist/about/.well-known: a hidden folder",
         "dist/img/.DS_Store: a hidden file",
