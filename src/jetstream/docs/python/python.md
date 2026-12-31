@@ -76,6 +76,8 @@ The `python-licenses` hook (`run-python-licenses.sh`) reads each product depende
 
 A repo that's never distributed, with `[tool.jetstream] distributed = false`, passes without its dependencies being checked ([licensing.md](../core/licensing.md#a-repo-thats-never-distributed)).
 
+A member of the repo's own [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) is the repo's code, so it isn't checked. Any other dependency from a local folder or wheel is checked like the rest, since it may be a copy of someone else's: if it's the repo's own, make it a workspace member.
+
 A package whose metadata doesn't say clearly fails until someone reads its license file and records the license in jetstream's `python-licenses.toml`, with the version reviewed. Like every license exception, that's a change to jetstream, not to the repo. A recorded package fails again if a later version says clearly that it has another license.
 
 ## deptry's configuration
