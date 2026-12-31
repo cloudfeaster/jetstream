@@ -6,7 +6,9 @@ everything jetstream owns in that repo (decision 6):
 - **owned files**: each pack's ``files/<pack>/``, copied as-is; the files
   generated from each pack's ``parts/<pack>/`` (``.pre-commit-config.yaml``,
   ``.github/dependabot.yml``, ``jetstream-nightly-sca.yaml``); and each pack's
-  ``docs/<pack>/``, written to ``.jetstream/docs/<pack>/`` (decision 16);
+  ``docs/<pack>/``, written to ``.jetstream/docs/<pack>/`` (decision 16).
+  With ``[tool.jetstream] harden-runner = true``, every job in the workflows
+  starts with Harden-Runner;
 - **the .gitignore block** between ``# >>> jetstream`` and ``# <<< jetstream``,
   from each pack's ``parts/<pack>/gitignore``;
 - **jetstream's pyproject.toml keys** (decision 7), from each pack's
@@ -25,7 +27,7 @@ from __future__ import annotations
 import configparser
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, TypeIs
@@ -73,6 +75,12 @@ GENERATED_FILES: Final[dict[str, str]] = {
 # A later pack's part is a whole YAML file, so yamllint can check it; only the
 # lines after this marker line are appended to the earlier packs' parts.
 PART_MARKER: Final[str] = "# >>> jetstream: appended"
+
+# The repo's setting that puts Harden-Runner first in every job (read_harden_runner), and that step.
+HARDEN_RUNNER_KEY: Final[str] = "harden-runner"
+HARDEN_RUNNER_PART: Final[str] = "parts/core/harden-runner.yaml"
+# The line that starts a job's steps, in every workflow jetstream ships.
+STEPS_LINE: Final[str] = "\n    steps:\n"
 
 PACKAGE: Final[Traversable] = files("jetstream")
 
@@ -247,6 +255,21 @@ def read_packs(root: Path) -> tuple[str, ...]:
     return tuple(pack for pack in PACKS if pack in packs) + added
 
 
+def read_harden_runner(root: Path) -> bool:
+    """Return ``root``'s ``[tool.jetstream] harden-runner`` (``False`` if unset), or raise SyncError if it isn't a boolean.
+
+    It's for a public repo only: Harden-Runner's free tier doesn't cover a
+    private one. The repo has to say so, because a condition on the step can't:
+    GitHub runs an action's pre hook, where Harden-Runner starts, whatever the
+    step's ``if`` is. So the step is only in the workflows of a repo that wants it.
+    """
+    value: TOMLValue = subtable(read_pyproject(root), "tool", "jetstream").get(HARDEN_RUNNER_KEY, False)
+    if not isinstance(value, bool):
+        msg: str = f"[tool.jetstream] {HARDEN_RUNNER_KEY} must be true or false"
+        raise SyncError(msg)
+    return value
+
+
 def check_exclusive(packs: list[str] | tuple[str, ...]) -> None:
     """Raise SyncError if ``packs`` has both of the EXCLUSIVE packs."""
     if set(EXCLUSIVE) <= set(packs):
@@ -306,8 +329,14 @@ def appended(part: str) -> str:
     return part
 
 
-def expected(packs: tuple[str, ...]) -> Expected:
-    """Return everything jetstream owns in a repo with ``packs``."""
+def with_harden_runner(workflow: bytes) -> bytes:
+    """Return ``workflow`` with Harden-Runner as each job's first step."""
+    step: str = appended((PACKAGE / HARDEN_RUNNER_PART).read_text())
+    return workflow.decode().replace(STEPS_LINE, f"{STEPS_LINE}{step}\n").encode()
+
+
+def expected(packs: tuple[str, ...], *, harden_runner: bool = False) -> Expected:
+    """Return everything jetstream owns in a repo with ``packs``, with Harden-Runner in its workflows if ``harden_runner``."""
     owned: dict[str, Owned] = {}
     generated: dict[str, list[str]] = {name: [] for name in GENERATED_FILES}
     gitignore: list[str] = []
@@ -335,6 +364,9 @@ def expected(packs: tuple[str, ...]) -> Expected:
     for part, texts in generated.items():
         if texts:
             owned[GENERATED_FILES[part]] = Owned("\n".join(texts).encode(), executable=False)
+
+    if harden_runner:
+        owned = {path: replace(file, content=with_harden_runner(file.content)) if path.startswith(f"{WORKFLOWS_DIR}/") else file for path, file in owned.items()}
 
     block: str = "\n".join([GITIGNORE_START, *(text.rstrip("\n") for text in gitignore), GITIGNORE_END]) + "\n"
     return Expected(packs, owned, block, pyproject_keys)
@@ -632,7 +664,7 @@ def differences(root: Path, want: Expected) -> list[str]:
 
 def sync(root: Path) -> list[str]:
     """Write everything jetstream owns into the repo at ``root``; return what changed."""
-    want: Expected = expected(read_packs(root))
+    want: Expected = expected(read_packs(root), harden_runner=read_harden_runner(root))
     # Work out the two files that can be an error first, so an error leaves the repo as it was.
     gitignore: Path = root / ".gitignore"
     gitignore_text: str = synced_gitignore(gitignore.read_text() if gitignore.is_file() else "", want.gitignore_block)
@@ -671,4 +703,4 @@ def sync(root: Path) -> list[str]:
 
 def check(root: Path) -> list[str]:
     """Return a line for each way the repo at ``root`` differs from what ``sync`` would write."""
-    return differences(root, expected(read_packs(root)))
+    return differences(root, expected(read_packs(root), harden_runner=read_harden_runner(root)))

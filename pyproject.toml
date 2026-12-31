@@ -80,6 +80,7 @@ cache-keys = [
 
 [tool.jetstream]
 packs = ["core", "python"]
+harden-runner = true  # this repo is public
 
 [tool.deptry]
 known_first_party = ["jetstream"]  # under src/, where deptry doesn't look

@@ -1,0 +1,12 @@
+---
+# The step `jetstream sync` puts first in every job of the workflows it writes,
+# if the repo sets [tool.jetstream] harden-runner = true. It inserts what
+# follows the marker; the lines above it make this file valid YAML.
+jobs:
+  every-job:
+    steps:
+      # >>> jetstream: appended
+      - name: Monitor the job's network connections
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: audit

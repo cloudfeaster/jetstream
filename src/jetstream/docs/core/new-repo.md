@@ -43,6 +43,8 @@ In Claude Code, `/jetstream-new-repo` does steps 1 to 6, then lists step 7.
 
     Add `--pack python` for a repo whose own code is Python, and `--pack website` for an [Astro](https://astro.build/) site. For a repo that sends another domain to a website ([redirect.md](https://github.com/cloudfeaster/jetstream/blob/main/src/jetstream/docs/redirect/redirect.md)), add `--pack redirect --target https://<the website's domain>`. `new-repo` pins the release it ran from and writes the files the repo owns from then on: `pyproject.toml`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` and `.trivyignore`. With the python pack, it also writes `.pip-audit-ignore`, an empty package, and `pyproject.toml`'s `[build-system]` (hatchling), `[project.urls]` and wheel target. With the website pack, it also writes a one-page site: `package.json`, `astro.config.mjs`, `tsconfig.json` and `src/pages/index.astro`. With the redirect pack, it writes the target into `pyproject.toml`'s `[tool.jetstream.redirect]`. Then it runs `jetstream sync`, which writes the files jetstream owns ([dev-environment.md](dev-environment.md)).
 
+1. **If the repo is public**, turn on monitoring of its CI jobs' network connections: add `harden-runner = true` to `pyproject.toml`'s `[tool.jetstream]`, once the org allows the action ([github-actions.md](github-actions.md#monitoring-network-connections)). The next step runs `jetstream sync`, which adds it to the workflows.
+
 1. **Set up and check:**
 
     ```bash

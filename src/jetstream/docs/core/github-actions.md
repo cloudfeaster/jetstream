@@ -48,6 +48,29 @@ Dependabot still updates SHA-pinned actions, changing the SHA and the comment to
 
 The org only runs actions written by GitHub, actions in Cloudfeaster's own repos, and an allowlist of third-party actions. Using a new third-party action means adding it to the org allowlist first, or the workflow fails.
 
+## Monitoring network connections
+
+In a public repo, every job starts with [Harden-Runner](https://github.com/step-security/harden-runner), which records the network connections the job makes, so a compromised tool or action that sends data somewhere unexpected leaves a trace. It's off by default. A public repo turns it on in `pyproject.toml`, then runs `jetstream sync`:
+
+```toml
+[tool.jetstream]
+harden-runner = true
+```
+
+`jetstream sync` then puts it first in every job of the `jetstream-*.yaml` workflows. In the repo's own workflows, add it by hand, as each job's first step, before any step that gets a token:
+
+```yaml
+- name: Monitor the job's network connections
+  uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+  with:
+    egress-policy: audit
+```
+
+- **Only in a public repo.** Its free tier doesn't cover private ones, where it would send the repo's name and each run's ID to its publisher, StepSecurity, and monitor nothing. An `if:` on the step doesn't prevent that: Harden-Runner starts in a `pre:` hook, which GitHub runs whatever the step's condition is. `jetstream check` can't tell whether a repo is public, so when a repo's visibility changes, change the setting too, and its own workflows.
+- **The org has to allow `step-security/harden-runner@*` first**, if it restricts which actions can run ([org-setup.md](org-setup.md#3-restrict-github-actions)). Otherwise none of the repo's workflows start, `jetstream lint` included.
+- **Always set `egress-policy`**, because its default is `block`. `audit` records connections and doesn't stop them.
+- **The results are public.** Each run's log links to its page on StepSecurity's site, which lists the hosts each job contacted. Nobody is alerted, so someone has to look.
+
 ## Permissions and credentials
 
 - Set `permissions: {}` at the top of the workflow, and give each job only the permissions it needs.
