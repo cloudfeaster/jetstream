@@ -1362,6 +1362,18 @@ def test_lychee_fails_a_broken_link(repo: Path, run: Run, link: str) -> None:
     assert "1 Error" in result.stdout
 
 
+def test_lychee_reads_the_repos_lycheeignore(repo: Path, run: Run) -> None:
+    """A link matching a regular expression in .lycheeignore isn't checked, and any other still is."""
+    build_site(repo, {"site": SITE, "base": "/docs"}, ["/docs/missing/", "/docs/gone/"])
+    (repo / ".lycheeignore").write_text("/missing$\n")
+    result: subprocess.CompletedProcess[str] = run(repo, "run-lychee.sh")
+    assert result.returncode == LYCHEE_BROKEN_LINKS
+    assert "1 Error" in result.stdout
+    (repo / ".lycheeignore").write_text("/missing$\n/gone$\n")
+    result = run(repo, "run-lychee.sh")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.parametrize("site", [f"{SITE}:443", "https://EXAMPLE.org/"], ids=["default-port", "upper-case-host"])
 def test_lychee_checks_the_sites_own_links_however_site_is_written(repo: Path, run: Run, site: str) -> None:
     """The Astro config's site is compared as lychee writes URLs, so a broken absolute link to the site itself still fails offline rather than being skipped."""
