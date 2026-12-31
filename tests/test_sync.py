@@ -481,6 +481,34 @@ def test_check_names_a_missing_key(synced: Path) -> None:
     assert sync.check(synced) == [f'pyproject.toml: [tool.uv] required-version is missing; jetstream sets "{UV_FLOOR}"']
 
 
+@pytest.mark.parametrize(
+    ("name", "packs", "line"),
+    [
+        ("ruff.toml", '"core", "python"', "ruff.toml overrides [tool.ruff], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete ruff.toml"),
+        (".ruff.toml", '"core", "python"', ".ruff.toml overrides [tool.ruff], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete .ruff.toml"),
+        (".coveragerc", '"core", "python"', ".coveragerc overrides [tool.coverage], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete .coveragerc"),
+        ("pytest.ini", '"core"', "pytest.ini overrides [tool.pytest.ini_options], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete pytest.ini"),
+        (".gitleaks.toml", '"core"', ".gitleaks.toml replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore"),
+    ],
+)
+def test_check_names_a_file_that_overrides_jetstreams_settings(repo: Path, name: str, packs: str, line: str) -> None:
+    """A config file that replaces a table jetstream sets is named, and check fails until it's deleted."""
+    pyproject: Path = repo / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace('packs = ["core"]', f"packs = [{packs}]"))
+    sync.sync(repo)
+    assert sync.check(repo) == []
+    (repo / name).write_text("[settings]\n")
+    assert sync.check(repo) == [line]
+    (repo / name).unlink()
+    assert sync.check(repo) == []
+
+
+def test_a_config_file_for_a_tool_jetstream_doesnt_set_is_not_a_difference(synced: Path) -> None:
+    """A ruff.toml is fine in a repo whose packs don't set [tool.ruff]."""
+    (synced / "ruff.toml").write_text("[lint]\n")
+    assert sync.check(synced) == []
+
+
 def test_sync_deletes_a_table_jetstream_no_longer_sets(synced: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A removed table is named by check, and sync deletes all of it, the repo's own keys in it included, and nothing else."""
     monkeypatch.setattr(sync, "REMOVED_KEYS", (("tool", "old"),))
