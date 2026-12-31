@@ -1,6 +1,7 @@
 """Tests for ``jetstream sync`` and ``jetstream check``, each in a throwaway git repo."""
 
 import os
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -566,6 +567,41 @@ def test_a_config_file_for_a_tool_jetstream_doesnt_set_is_not_a_difference(synce
     (synced / "sub" / "ruff.toml").write_text("")
     (synced / "sub" / "a.py").write_text("")
     assert sync.check(synced) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "table"),
+    [
+        ('[tool.ruff]\nlint.select = ["E"]\n', "tool.ruff.lint"),
+        ("[tool.ruff]\nlint.pylint.max-args = 3\nline-length = 88\n", "tool.ruff.lint"),
+        ("[tool]\nruff.line-length = 88\n", "tool.ruff"),
+    ],
+)
+def test_sync_stops_at_dotted_keys_it_cant_add_to(repo: Path, text: str, table: str) -> None:
+    """Rather than write a broken pyproject.toml, sync names the table to write under a header, and leaves the file as it was."""
+    pyproject: Path = repo / "pyproject.toml"
+    before: str = pyproject.read_text().replace('packs = ["core"]', 'packs = ["core", "python"]') + "\n" + text
+    pyproject.write_text(before)
+    with pytest.raises(sync.SyncError, match=re.escape(f"write {table}'s keys under a [{table}] header, not as dotted keys")):
+        sync.sync(repo)
+    assert pyproject.read_text() == before
+
+
+def test_sync_finishes_once_the_dotted_keys_are_under_a_header(repo: Path) -> None:
+    """Doing what the error says is enough."""
+    pyproject: Path = repo / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace('packs = ["core"]', 'packs = ["core", "python"]') + '\n[tool.ruff.lint]\nselect = ["E"]\n')
+    sync.sync(repo)
+    assert sync.check(repo) == []
+
+
+def test_sync_keeps_dotted_keys_in_the_repos_own_tables(repo: Path) -> None:
+    """Dotted keys jetstream doesn't have to add to are left as they are."""
+    pyproject: Path = repo / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text() + "\n[tool.other]\na.b = 1\na.c = 2\n")
+    sync.sync(repo)
+    assert sync.check(repo) == []
+    assert "\n[tool.other]\na.b = 1\na.c = 2\n" in pyproject.read_text()
 
 
 def test_sync_deletes_a_table_jetstream_no_longer_sets(synced: Path, monkeypatch: pytest.MonkeyPatch) -> None:

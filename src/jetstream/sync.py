@@ -418,6 +418,25 @@ def set_key(document: tomlkit.TOMLDocument, path: KeyPath, value: object) -> Non
     node[path[-1]] = item
 
 
+def set_key_safely(document: tomlkit.TOMLDocument, path: KeyPath, value: TOMLValue) -> None:
+    """Set ``path`` in ``document`` as set_key does, or raise SyncError if the file wouldn't then be the same with only that key changed.
+
+    tomlkit can't add to a table written as dotted keys (``lint.select = []``
+    under ``[tool.ruff]``): it writes the new key somewhere else, or a file that
+    doesn't parse.
+    """
+    want: dict[KeyPath, TOMLValue] = {**flatten(tomllib.loads(tomlkit.dumps(document))), path: value}
+    existing: KeyPath = next((path[:depth] for depth in range(len(path) - 1, 0, -1) if node_at(document, path[:depth]) is not None), path[:-1])
+    set_key(document, path, value)
+    try:
+        correct: bool = flatten(tomllib.loads(tomlkit.dumps(document))) == want
+    except tomllib.TOMLDecodeError:
+        correct = False
+    if not correct:
+        msg: str = f"pyproject.toml: can't set {format_key(path)} without breaking the file: write {'.'.join(existing)}'s keys under a [{'.'.join(existing)}] header, not as dotted keys, and run `jetstream sync` again"
+        raise SyncError(msg)
+
+
 def format_key(path: KeyPath) -> str:
     """Return ``path`` as it reads in pyproject.toml: ``[tool.uv] exclude-newer``."""
     return f"[{'.'.join(path[:-1])}] {path[-1]}" if len(path) > 1 else path[0]
@@ -594,7 +613,7 @@ def sync(root: Path) -> list[str]:
         actual: object
         present, actual = get_key(document, key_path)
         if not present or actual not in accepted(key_path, value):
-            set_key(document, key_path, value)
+            set_key_safely(document, key_path, value)
     if tomlkit.dumps(document) != original:
         pyproject.write_text(tomlkit.dumps(document))
         changed.append("pyproject.toml")
