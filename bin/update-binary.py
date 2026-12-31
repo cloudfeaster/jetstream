@@ -360,13 +360,13 @@ def check(pins: tomlkit.TOMLDocument, now: dt.datetime, *, verbose: bool = False
             changed: str | None
             note: str
             release, changed, note = latest_and_license(tool, pin)
+            latest: str = version_from_tag(pin["tag"], release["tag_name"])
         except UpdateError as e:
             # Check the other tools anyway, so one failure doesn't hide what they'd report.
             stale.append(f"{tool}: couldn't check: {e}")
             if verbose:
                 sys.stdout.write(stale[-1] + "\n")
             continue
-        latest: str = version_from_tag(pin["tag"], release["tag_name"])
         status: str
         if latest == pin["version"]:
             status = "up to date"

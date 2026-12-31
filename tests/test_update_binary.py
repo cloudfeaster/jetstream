@@ -351,6 +351,18 @@ def test_check_reports_every_tool_even_when_one_fails(api: dict[str, object], ca
     assert capsys.readouterr().out == ("tool: couldn't check: GitHub API repos/owner/tool/releases/latest: 404 Not Found\nother: pinned 1.0.0; latest 1.0.0 (2026-10-18): up to date\n")
 
 
+def test_check_reports_every_tool_even_when_one_has_an_unexpected_tag(api: dict[str, object]) -> None:
+    """A release tag that doesn't match its tool's template is reported, and the other tools are still checked."""
+    pins: str = PINS + PINS.replace("[tool", "[other").replace("owner/tool", "owner/other").split("\n", 2)[2]
+    odd: Release = release("1.1.0", 30)
+    odd["tag_name"] = "nightly"
+    api["repos/owner/tool/releases/latest"] = odd
+    api["repos/owner/other/releases/latest"] = release("1.1.0", 30)
+    problems: list[str] = update_binary.check(tomlkit.parse(pins), NOW)
+    assert problems[0].startswith("tool: couldn't check: release tag nightly doesn't match ")
+    assert problems[1].startswith("other 1.0.0 is outdated: 1.1.0 was released ")
+
+
 @pytest.mark.parametrize(
     ("reported", "github_license", "problem"),
     [
