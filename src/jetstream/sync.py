@@ -22,6 +22,8 @@ owns three locations outright: ``sync()`` deletes any file there it didn't write
 
 from __future__ import annotations
 
+import configparser
+import re
 import tomllib
 from dataclasses import dataclass
 from importlib.resources import files
@@ -131,6 +133,9 @@ SHARED_CONFIG_FILES: Final[tuple[str, ...]] = ("setup.cfg", "tox.ini")
 # ruff reads the nearest of these to each Python file, so one in a subfolder
 # overrides the root's (a pyproject.toml only if it has [tool.ruff]).
 RUFF_CONFIG_FILES: Final[tuple[str, ...]] = ("ruff.toml", ".ruff.toml", "pyproject.toml")
+# sqlfluff merges these from each folder down to an SQL file, so one in a
+# subfolder overrides, key by key, what the root's pyproject.toml sets.
+SQLFLUFF_CONFIG_FILES: Final[tuple[str, ...]] = ("setup.cfg", "tox.ini", "pep8.ini", ".sqlfluff", "pyproject.toml")
 # Folders of installed packages, which aren't the repo's own code.
 INSTALLED_DIRS: Final[tuple[str, ...]] = (".venv", "node_modules")
 
@@ -509,15 +514,60 @@ def has_ruff_settings(config: Path) -> bool:
         return False
 
 
-def nested_ruff_configs(root: Path) -> list[Path]:
-    """Return the ruff configs below ``root`` that apply to a Python file of the repo's own."""
+def sqlfluff_settings(config: Path) -> dict[KeyPath, str]:
+    """Return what ``config``, one of SQLFLUFF_CONFIG_FILES, sets for sqlfluff, by its path in pyproject.toml, or nothing if it doesn't parse, which sqlfluff reports."""
+    if config.name == "pyproject.toml":
+        try:
+            table: TOMLTable = subtable(read_pyproject(config.parent), "tool", "sqlfluff")
+        except SyncError:
+            return {}
+        return {path: str(value) for path, value in flatten(table, ("tool", "sqlfluff")).items()}
+    parser: configparser.ConfigParser = configparser.ConfigParser(delimiters="=", interpolation=None)  # as sqlfluff reads it
+    try:
+        parser.read_string(config.read_text())
+    except configparser.Error:
+        return {}
+    settings: dict[KeyPath, str] = {}
+    for section in parser.sections():
+        # [sqlfluff] is [tool.sqlfluff.core], and [sqlfluff:rules:a.b] is [tool.sqlfluff.rules.a.b].
+        tool: str
+        rest: str
+        tool, _, rest = section.partition(":")
+        if tool == "sqlfluff":
+            table_path: KeyPath = ("tool", "sqlfluff", *re.split("[:.]", rest or "core"))
+            settings.update({(*table_path, key): value for key, value in parser[section].items()})
+    return settings
+
+
+def nested_configs(root: Path, names: tuple[str, ...], globs: tuple[str, ...]) -> list[Path]:
+    """Return the files called one of ``names`` below ``root``, in the repo's own code, with a file matching one of ``globs`` in or below their folder."""
     found: list[Path] = []
-    for folder, subfolders, names in root.walk():
+    for folder, subfolders, files_ in root.walk():
         subfolders[:] = sorted(name for name in subfolders if name not in INSTALLED_DIRS and not (folder / name / ".git").exists())
-        if folder != root:
-            configs: list[Path] = [folder / name for name in RUFF_CONFIG_FILES if name in names and has_ruff_settings(folder / name)]
-            if configs and any(folder.rglob("*.py")):
-                found.extend(configs)
+        configs: list[Path] = [folder / name for name in names if name in files_]
+        if folder != root and configs and any(any(folder.rglob(glob)) for glob in globs):
+            found.extend(configs)
+    return found
+
+
+def nested_overrides(root: Path, want: Expected) -> list[str]:
+    """Return a line for each config file in a subfolder that overrides, for the files in it, what jetstream sets in the root's pyproject.toml."""
+    found: list[str] = []
+    if any(key_path[:2] == ("tool", "ruff") for key_path in want.pyproject_keys):
+        for config in nested_configs(root, RUFF_CONFIG_FILES, ("*.py",)):
+            if has_ruff_settings(config):
+                path: Path = config.relative_to(root)
+                found.append(
+                    f"{path.as_posix()} overrides [tool.ruff], which jetstream sets in the root's pyproject.toml, for the Python files in {path.parent.as_posix()}/; move its ruff settings into the root's pyproject.toml",
+                )
+    for config in nested_configs(root, SQLFLUFF_CONFIG_FILES, ("*.sql", "*.sql.j2")):
+        path: Path = config.relative_to(root)
+        settings: dict[KeyPath, str] = sqlfluff_settings(config)
+        found.extend(
+            f"{path.as_posix()} changes {format_key(key_path)}, which jetstream sets in the root's pyproject.toml, for the SQL files in {path.parent.as_posix()}/; remove it there"
+            for key_path, value in want.pyproject_keys.items()
+            if settings.get(key_path, str(value)) != str(value)
+        )
     return found
 
 
@@ -538,12 +588,7 @@ def overrides(root: Path, want: Expected) -> list[str]:
             for name in SHARED_CONFIG_FILES
             if (root / name).is_file() and any(line.startswith("[coverage:") for line in (root / name).read_text().splitlines())
         )
-    if ("tool", "ruff") in tables:
-        for config in nested_ruff_configs(root):
-            path: Path = config.relative_to(root)
-            found.append(
-                f"{path.as_posix()} overrides [tool.ruff], which jetstream sets in the root's pyproject.toml, for the Python files in {path.parent.as_posix()}/; move its ruff settings into the root's pyproject.toml",
-            )
+    found.extend(nested_overrides(root, want))
     return found
 
 
