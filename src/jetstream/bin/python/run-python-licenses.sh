@@ -18,7 +18,7 @@ bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 toplevel="$(git rev-parse --show-toplevel)"
 cd "${toplevel}"
 
-export_="$(uv export --quiet --frozen --no-dev --no-emit-workspace --no-hashes)"
+export_="$(uv export --quiet --frozen --no-default-groups --no-emit-workspace --no-hashes)"
 
 status=0
 "${bin_dir}/python" -m jetstream.python_licenses pyproject.toml <<< "${export_}" || status=$?

@@ -1,7 +1,7 @@
 """The python pack's license check of a repo's product dependencies, run by its ``run-python-licenses.sh``.
 
 A repo's product dependencies are its ``[project] dependencies`` and theirs:
-what ``uv export --no-dev`` lists, without the members of the repo's own uv
+what ``uv export --no-default-groups`` lists, without the members of the repo's own uv
 workspace, which are its code. Each must have a license licensing.md allows
 in a product, with MPL-2.0 for a transitive dependency only. Dev dependencies,
 jetstream and the tools it installs among them, are development tools, so they
@@ -25,7 +25,7 @@ fails if it hasn't, since the ``.venv`` is out of date.
 Usage, with the export on standard input, printing each package that fails
 (exit 1)::
 
-    uv export --frozen --no-dev --no-emit-workspace --no-hashes | python -m jetstream.python_licenses PYPROJECT
+    uv export --frozen --no-default-groups --no-emit-workspace --no-hashes | python -m jetstream.python_licenses PYPROJECT
 """
 
 from __future__ import annotations
