@@ -6,7 +6,8 @@ gitleaks looks for:
 
 - a source map (``*.map``), which gives away the site's source;
 - a hidden file or folder, such as ``.env`` or ``.DS_Store``, except
-  ``.well-known/`` at the top, which is meant to be published;
+  ``.well-known/`` at the top, which is meant to be published (but not a
+  hidden one inside it);
 - metadata in an image, such as its camera, GPS location, author or the
   software that made it: text and EXIF chunks and the time in a PNG
   (``tEXt``, ``iTXt``, ``zTXt``, ``eXIf``, ``tIME``), and EXIF and XMP in a
@@ -95,8 +96,8 @@ def problems(dist: Path) -> list[str]:
     found: list[str] = []
     for path in sorted(dist.rglob("*")):
         relative: Path = path.relative_to(dist)
-        hidden: list[str] = [part for part in relative.parts if part.startswith(".")]
-        if hidden and relative.parts[0] != ".well-known":
+        parts: tuple[str, ...] = relative.parts[1:] if relative.parts[0] == ".well-known" else relative.parts
+        if any(part.startswith(".") for part in parts):
             if relative.name.startswith("."):  # each hidden name once, not every file under a hidden folder
                 found.append(f"{dist.name}/{relative}: a hidden {'folder' if path.is_dir() else 'file'}")
             continue
