@@ -162,10 +162,17 @@ source = ["."]
 omit = [
     "tests/*",
     "*/tests/*",
+    ".venv/*",
+    "node_modules/*",
+    "*/node_modules/*",
+    ".claude/worktrees/*",
+    "build/*",
+    "dist/*",
 ]
 
 [tool.coverage.report]
 fail_under = 80
 show_missing = true
 skip_covered = true
+include_namespace_packages = true
 

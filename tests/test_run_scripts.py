@@ -1663,6 +1663,23 @@ def test_unit_tests_fail_below_the_coverage_floor(repo: Path, run: Run) -> None:
     assert "fail-under=80" in result.stdout
 
 
+def test_unit_tests_count_untested_files_in_any_folder_but_installed_ones(repo: Path, run: Run) -> None:
+    """An untested file counts in a folder with no __init__.py, but not in .venv, node_modules, a worktree, build or dist."""
+    ignored: list[str] = [".venv/lib/foo/m.py", "node_modules/foo/m.py", "site/node_modules/foo/m.py", ".claude/worktrees/w/m.py", "build/lib/m.py", "dist/m.py"]
+    add(repo, {"pyproject.toml": COVERAGE_PYPROJECT, "a.py": COVERED_MODULE, "tests/test_a.py": COVERED_MODULE_TEST})
+    for path in ignored:  # git ignores them, so they aren't staged
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(COVERED_MODULE)
+    clean: subprocess.CompletedProcess[str] = run(repo, "run-unit-tests.sh")
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    assert re.search(r"^TOTAL .* 100%$", clean.stdout, re.MULTILINE), clean.stdout
+
+    add(repo, {"scripts/deep/tool.py": COVERED_MODULE})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-unit-tests.sh")
+    assert result.returncode != 0
+    assert "scripts/deep/tool.py" in result.stdout
+
+
 UNDER_COVERED: Final[dict[str, str]] = {
     "a.py": COVERED_MODULE,
     "b.py": "def untested(x):\n" + "".join(f"    x = x + {i}\n" for i in range(10)) + "    return x\n",
