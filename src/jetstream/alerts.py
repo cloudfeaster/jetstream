@@ -121,7 +121,8 @@ def plan(alerts: list[Alert], exceptions: dict[str, list[Accepted]]) -> list[Cha
         entries: list[Accepted] = [entry for vuln_id in ids for entry in exceptions.get(vuln_id, [])]
         # Every exception for it must still apply, in whichever files it's in.
         accepted: bool = bool(entries) and all(entry.current for entry in entries)
-        comment: str = f"{MARKER} {'; '.join(sorted({entry.note for entry in entries}))}"[:COMMENT_LIMIT]
+        # One space between words and none at the end, as it's sent, or it would never match the alert's.
+        comment: str = " ".join(f"{MARKER} {'; '.join(sorted({entry.note for entry in entries}))}".split())[:COMMENT_LIMIT].rstrip()
         dismissed_comment: str = alert.get("dismissed_comment") or ""
         ours: bool = dismissed_comment.startswith(MARKER)
         number: int = alert["number"]

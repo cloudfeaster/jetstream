@@ -93,6 +93,15 @@ def test_a_comment_is_cut_to_githubs_limit(tmp_path: Path) -> None:
     assert alerts.tsv(alerts.Change(1, "dismiss", "GHSA-1", "a\tb\nc")) == "1\tdismiss\tGHSA-1\ta b c"
 
 
+@pytest.mark.parametrize("why", ["fixed\tin 1.2.3", "fixed  in\t 1.2.3 ", f"{'x' * 200} {'y' * 200}", f"{'x' * (alerts.COMMENT_LIMIT - len(alerts.MARKER) - len(' .trivyignore (exp none): ') - 1)} y"])
+def test_an_alert_dismissed_with_the_comment_it_was_given_needs_no_change(tmp_path: Path, why: str) -> None:
+    """The comment planned is the one GitHub is sent, whatever the spacing in the exception's comment, or where it's cut, so the next night changes nothing."""
+    accepted: dict[str, list[alerts.Accepted]] = exceptions(tmp_path, {".trivyignore": f"CVE-2026-1  # {why}\n"})
+    line: str = alerts.tsv(alerts.plan([alert(1, "open", ("GHSA-1", "CVE-2026-1"))], accepted)[0])
+    sent: str = line.split("\t", maxsplit=3)[3].strip()  # bash's read strips it
+    assert alerts.plan([alert(1, "dismissed", ("GHSA-1", "CVE-2026-1"), dismissed_comment=sent)], accepted) == []
+
+
 def test_main_prints_the_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """``plan ALERTS_JSON`` reads the exceptions in the current directory and prints one change per line."""
     monkeypatch.chdir(tmp_path)
