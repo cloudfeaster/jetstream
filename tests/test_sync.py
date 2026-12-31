@@ -303,6 +303,15 @@ def test_website_pack_adds_node_astro_check_and_npm_updates() -> None:
 # --- what the redirect pack adds
 
 
+def test_the_lighthouse_reports_are_uploaded_from_their_hidden_folder() -> None:
+    """upload-artifact leaves out a hidden folder such as .lighthouseci/ unless it's told not to, and says nothing if it's told to ignore an empty upload."""
+    workflow: dict[str, Any] = yaml.safe_load(sync.expected(("core", "website")).files[".github/workflows/jetstream-website-lighthouse.yaml"].content)
+    upload: dict[str, Any] = next(step["with"] for job in workflow["jobs"].values() for step in job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+    assert upload["path"] == ".lighthouseci/"
+    assert upload["include-hidden-files"] is True
+    assert upload["if-no-files-found"] == "warn"
+
+
 def test_redirect_pack_adds_its_deploy_and_doc() -> None:
     """The redirect pack adds its doc and a workflow that builds the pages and deploys them to Pages, once the repo's Pages source is GitHub Actions, and nothing else."""
     want: sync.Expected = sync.expected(("core", "redirect"))

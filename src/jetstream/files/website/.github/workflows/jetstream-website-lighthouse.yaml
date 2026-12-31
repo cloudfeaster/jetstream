@@ -63,4 +63,5 @@ jobs:
         with:
           name: lighthouse-reports
           path: .lighthouseci/
-          if-no-files-found: ignore
+          include-hidden-files: true  # .lighthouseci/ is one
+          if-no-files-found: warn
