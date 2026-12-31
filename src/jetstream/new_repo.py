@@ -24,6 +24,7 @@ runs this in its clone (with ``uvx``, before there's a ``.venv``), and then
 
 from __future__ import annotations
 
+import keyword
 import re
 import string
 from importlib.metadata import version
@@ -179,8 +180,8 @@ def check_inputs(name: str, description: str, packs: tuple[str, ...], target: st
     if not description.strip():
         msg: str = "the description can't be empty"
         raise NewRepoError(msg)
-    if uses_package(packs) and not package_name(name).isidentifier():
-        msg: str = f"{name!r} can't be a Python package name: start it with a letter"
+    if uses_package(packs) and (not package_name(name).isidentifier() or keyword.iskeyword(package_name(name))):
+        msg: str = f"{name!r} can't be a Python package name: start it with a letter, and don't use a Python keyword"
         raise NewRepoError(msg)
 
 
