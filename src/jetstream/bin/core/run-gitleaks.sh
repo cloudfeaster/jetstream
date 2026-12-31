@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Scan the repo's git history for secrets with gitleaks. Findings are redacted
-# in the output. A false positive goes in the repo's .gitleaksignore.
+# Scan the repo's git history, and what's staged for the next commit, for
+# secrets with gitleaks. Each finding is shown with its file and line, and the
+# secret redacted. A false positive goes in the repo's .gitleaksignore.
 
 set -euo pipefail
 
@@ -15,4 +16,7 @@ PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd):${PATH}"
 toplevel="$(git rev-parse --show-toplevel)"
 cd "${toplevel}"
 
-gitleaks git --redact --no-banner --log-level=warn .
+status=0
+gitleaks git --verbose --redact --no-banner --log-level=warn . || status=1
+gitleaks git --pre-commit --staged --verbose --redact --no-banner --log-level=warn . || status=1
+exit "${status}"
