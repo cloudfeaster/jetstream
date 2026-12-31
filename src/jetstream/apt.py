@@ -12,15 +12,14 @@ to the shell that installs it.
 from __future__ import annotations
 
 import re
-import tomllib
 from typing import TYPE_CHECKING, Final
 
-from jetstream.sync import SyncError, subtable
+from jetstream.sync import SyncError, read_pyproject, subtable
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from jetstream.sync import TOMLTable, TOMLValue
+    from jetstream.sync import TOMLValue
 
 KEY: Final[str] = "apt-packages"
 
@@ -31,16 +30,7 @@ PACKAGE_NAME: Final[re.Pattern[str]] = re.compile(r"[a-z0-9][a-z0-9.+-]+")
 
 def read(root: Path) -> tuple[str, ...]:
     """Return ``root``'s ``[tool.jetstream] apt-packages``, or raise SyncError if one isn't a Debian package name."""
-    try:
-        config: TOMLTable = tomllib.loads((root / "pyproject.toml").read_text())
-    except FileNotFoundError as e:
-        msg: str = f"no pyproject.toml in {root}"
-        raise SyncError(msg) from e
-    except tomllib.TOMLDecodeError as e:
-        msg: str = f"can't parse pyproject.toml: {e}"
-        raise SyncError(msg) from e
-
-    value: TOMLValue | None = subtable(config, "tool", "jetstream").get(KEY)
+    value: TOMLValue | None = subtable(read_pyproject(root), "tool", "jetstream").get(KEY)
     if value is None:
         return ()
     names: list[str] = [name for name in value if isinstance(name, str)] if isinstance(value, list) else []

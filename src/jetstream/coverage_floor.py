@@ -28,12 +28,11 @@ from __future__ import annotations
 
 import datetime as dt
 import sys
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from jetstream.sync import SyncError, subtable
+from jetstream.sync import SyncError, read_pyproject, subtable
 
 if TYPE_CHECKING:
     from jetstream.sync import TOMLTable, TOMLValue
@@ -82,14 +81,9 @@ def from_config(config: TOMLTable, today: dt.date) -> LoweredFloor | None:
 
 def read(root: Path, today: dt.date) -> LoweredFloor | None:
     """Return ``root``'s coverage exception, as ``from_config`` does; a repo with no pyproject.toml has none."""
-    try:
-        config: TOMLTable = tomllib.loads((root / "pyproject.toml").read_text())
-    except FileNotFoundError:
+    if not (root / "pyproject.toml").is_file():
         return None
-    except tomllib.TOMLDecodeError as e:
-        msg: str = f"can't parse pyproject.toml: {e}"
-        raise SyncError(msg) from e
-    return from_config(config, today)
+    return from_config(read_pyproject(root), today)
 
 
 def main(root: Path, today: dt.date) -> int:

@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import re
 import string
-import tomllib
 from typing import TYPE_CHECKING, Final, TypeIs
 
 from jetstream import sync
@@ -59,7 +58,7 @@ def is_target(target: object) -> TypeIs[str]:
 
 def read_target(root: Path) -> str:
     """Return ``root``'s ``[tool.jetstream.redirect] target``, or raise SyncError, in one line, if it's missing or isn't TARGET_FORM."""
-    table: sync.TOMLTable = sync.subtable(tomllib.loads((root / "pyproject.toml").read_text()), "tool", "jetstream", "redirect")
+    table: sync.TOMLTable = sync.subtable(sync.read_pyproject(root), "tool", "jetstream", "redirect")
     unknown: list[str] = sorted(set(table) - KEYS)
     if unknown:
         msg: str = f"unknown key in [tool.jetstream.redirect]: {', '.join(unknown)}"
