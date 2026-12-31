@@ -1,4 +1,4 @@
-"""Tests for bin/update-binary-pins.sh, and bin/bot-pull-request.sh through it, run in a throwaway git repo with a fake gh and a fake update-binary.py."""
+"""Tests for bin/update-binary-pins.sh, and run-bot-pull-request.sh through it, run in a throwaway git repo with a fake gh and a fake update-binary.py."""
 
 import json
 import subprocess
@@ -24,10 +24,10 @@ def repo(tmp_path: Path) -> Path:
     return fake_gh.make_repo(tmp_path, SCRIPT, {"binaries.toml": "old\n"})
 
 
-def run(repo: Path, bumps: list[str], *, fails: bool = False, open_pr: str = "", parent: str = "", branch_exists: bool = False) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+def run(repo: Path, bumps: list[str], *, fails: bool = False, open_pr: str = "", commit: str = "", branch_exists: bool = False) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     """Run the script with an update-binary.py that makes ``bumps``."""
     fake_gh.write_command(repo / "bin" / "update-binary.py", "".join(f'echo "{bump}"; echo new > binaries.toml\n' for bump in bumps) + f"exit {int(fails)}\n")
-    return fake_gh.run(repo, SCRIPT, open_pr=open_pr, parent=parent, branch_exists=branch_exists)
+    return fake_gh.run(repo, SCRIPT, open_pr=open_pr, commit=commit, branch_exists=branch_exists)
 
 
 @pytest.mark.parametrize(
@@ -58,20 +58,35 @@ def test_updates_the_open_pull_request(repo: Path, title: str) -> None:
     """An open pull request on an older commit, or for an older release, has its branch reset and its title and body replaced."""
     result: subprocess.CompletedProcess[str]
     calls: list[str]
-    result, calls = run(repo, [D2], open_pr=f"7\t{title}\n", parent="older", branch_exists=True)
+    result, calls = run(repo, [D2], open_pr=f"7\t{title}\n", commit="older tree", branch_exists=True)
     assert result.returncode == 0, result.stderr
     assert calls[2] == "api --silent -X PATCH repos/{owner}/{repo}/git/refs/heads/binary-pins/update -f sha=commit-sha -F force=true"
     assert calls[3].startswith(f"api --silent -X PATCH repos/{{owner}}/{{repo}}/pulls/7 -f title={D2_TITLE} ")
 
 
 def test_leaves_a_pull_request_that_is_already_up_to_date(repo: Path) -> None:
-    """An open pull request for the same bump, on the commit checked out, is left as it is."""
+    """An open pull request that makes the same change, on the commit checked out, is left as it is."""
+    head: str = git(repo, "rev-parse", "HEAD")
+    (repo / "binaries.toml").write_text("new\n")
+    git(repo, "add", "binaries.toml")
+    tree: str = git(repo, "write-tree")
+    git(repo, "reset", "--quiet", "--hard")
     result: subprocess.CompletedProcess[str]
     calls: list[str]
-    result, calls = run(repo, [D2], open_pr=f"7\t{D2_TITLE}\n", parent=git(repo, "rev-parse", "HEAD"))
+    result, calls = run(repo, [D2], open_pr=f"7\t{D2_TITLE}\n", commit=f"{head} {tree}")
     assert result.returncode == 0, result.stderr
     assert "#7 already makes this change" in result.stdout
     assert calls == []
+
+
+def test_updates_a_pull_request_with_the_same_title_but_another_change(repo: Path) -> None:
+    """The title doesn't say everything a change does, so a pull request on the commit checked out is still updated if its files differ."""
+    result: subprocess.CompletedProcess[str]
+    calls: list[str]
+    result, calls = run(repo, [D2], open_pr=f"7\t{D2_TITLE}\n", commit=f"{git(repo, 'rev-parse', 'HEAD')} other-tree", branch_exists=True)
+    assert result.returncode == 0, result.stderr
+    assert "binary pins: updated #7" in result.stdout
+    assert calls != []
 
 
 @pytest.mark.parametrize(

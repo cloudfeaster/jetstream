@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 #
 # Open, update or close the one pull request that a nightly workflow keeps, for
-# the scripts in bin/ that work out a change (update-binary-pins.sh and
-# update-uv-floor.sh). BRANCH belongs to the workflow, which resets it.
+# the scripts that work out a change (the run-prune-*.sh ones, and jetstream's
+# own bin/update-*.sh). BRANCH belongs to the workflow, which resets it. Run it
+# from the repo's root.
 #
-#     bin/bot-pull-request.sh open NAME BRANCH TITLE BODY_FILE PATH...
-#     bin/bot-pull-request.sh close NAME BRANCH COMMENT
+#     run-bot-pull-request.sh open NAME BRANCH TITLE BODY_FILE PATH...
+#     run-bot-pull-request.sh close NAME BRANCH COMMENT
 #
 # open commits each PATH as it is in the working tree, on top of the commit
 # checked out, to BRANCH, then opens a pull request for it, or updates the open
@@ -15,7 +16,8 @@
 #
 # The commit is made through GitHub's API, so GitHub signs it. gh needs a
 # token that can write contents and pull requests, in GH_TOKEN. The API calls
-# are the ones in run-update-jetstream.sh, which jetstream ships.
+# are the ones in run-update-jetstream.sh, which doesn't use this script: its
+# uv sync can replace this one with a newer release's while it runs.
 
 set -euo pipefail
 
@@ -25,6 +27,8 @@ if [[ ! ("${1:-}" == open && $# -ge 6) && ! ("${1:-}" == close && $# == 4) ]]; t
     echo "usage: $(basename "$0") open NAME BRANCH TITLE BODY_FILE PATH... | close NAME BRANCH COMMENT" >&2
     exit 1
 fi
+# The tools this script runs are installed next to it, in .venv/bin.
+PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd):${PATH}"
 action="$1"
 name="$2"
 branch="$3"
@@ -56,11 +60,18 @@ shift 2
 
 base="$(git rev-parse HEAD)"
 base_tree="$(git rev-parse 'HEAD^{tree}')"
-parent=""
+# The tree the commit will have, worked out in an index of its own. The title
+# doesn't always say everything the change does, so it's compared too.
+export GIT_INDEX_FILE="${tmp}/index"
+git read-tree HEAD
+git add --force -- "$@"
+want_tree="$(git write-tree)"
+unset GIT_INDEX_FILE
+current=""
 if [[ "${title}" == "${want}" ]]; then
-    parent="$(gh api "repos/{owner}/{repo}/commits/${branch}" --jq '.parents[0].sha')"
+    current="$(gh api "repos/{owner}/{repo}/commits/${branch}" --jq '"\(.parents[0].sha) \(.commit.tree.sha)"')"
 fi
-if [[ "${parent}" == "${base}" ]]; then
+if [[ "${current}" == "${base} ${want_tree}" ]]; then
     echo "${name}: #${number} already makes this change"
     exit 0
 fi

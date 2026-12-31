@@ -6,7 +6,7 @@
 # change, close any open one. Fail if the check can't tell.
 #
 # gh needs a token that can write contents and pull requests, in GH_TOKEN
-# (bin/bot-pull-request.sh).
+# (run-bot-pull-request.sh).
 
 set -euo pipefail
 
@@ -30,7 +30,7 @@ trap 'rm -rf "${tmp}"' EXIT
 bin/check-uv-floor.py --write > "${tmp}/change"
 if [[ ! -s "${tmp}/change" ]]; then
     echo "${NAME}: it doesn't need changing"
-    bin/bot-pull-request.sh close "${NAME}" "${BRANCH}" "Closed by the uv floor workflow: the floor on \`main\` doesn't need changing."
+    run-bot-pull-request.sh close "${NAME}" "${BRANCH}" "Closed by the uv floor workflow: the floor on \`main\` doesn't need changing."
     exit 0
 fi
 read -r verb old new < "${tmp}/change"
@@ -46,4 +46,4 @@ Sets the uv floor every repo gets from core (\`[tool.uv] required-version\`) to 
 
 Opened by the \`uv-floor.yaml\` workflow, which resets \`${BRANCH}\` when Dependabot's uv changes or \`main\` moves on, so don't push to it.
 EOF
-bin/bot-pull-request.sh open "${NAME}" "${BRANCH}" "fix: ${verb} the uv floor from ${old} to ${new}" "${tmp}/body" "${CORE}" pyproject.toml uv.lock
+run-bot-pull-request.sh open "${NAME}" "${BRANCH}" "fix: ${verb} the uv floor from ${old} to ${new}" "${tmp}/body" "${CORE}" pyproject.toml uv.lock

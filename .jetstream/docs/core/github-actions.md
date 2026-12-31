@@ -12,14 +12,16 @@ Every workflow has a `workflow_dispatch:` trigger, next to its other triggers, s
 
 A scheduled workflow that finds something to change, and can work out exactly what the change is, opens a pull request with it. It fails only when a person has to decide something, such as what to do about a new vulnerability, or when it couldn't do its check. A failure that names the change to make leaves someone to make it by hand, and it's easy to miss.
 
-A workflow that opens a pull request, as `jetstream-update.yaml` does:
+A workflow that opens a pull request, as `jetstream-update.yaml` and the `jetstream-prune-*.yaml` ones do:
 
 - **keeps one pull request**, on a branch only it writes to. It resets the branch when the change or `main` moves on, and closes the pull request once there's nothing to change;
 - **runs as a GitHub App**, not with `GITHUB_TOKEN`, whose pushes start no workflows, so `jetstream lint` would never run on the pull request;
 - **commits through GitHub's API**, not with `git push`, so GitHub signs the commit;
 - **says in the pull request** what `jetstream lint` can't check, if a person has to check it before merging.
 
-The `jetstream-prune-*.yaml` workflows don't do this yet: they fail, naming the entry to remove ([jetstream's #277](https://github.com/cloudfeaster/jetstream/issues/277)).
+`run-bot-pull-request.sh` does the branch, the commit and the pull request, given the files that changed.
+
+In an org that hasn't set the App up ([jetstream-update.md](jetstream-update.md)), a workflow whose check is still worth having fails instead, naming the change, as the `jetstream-prune-*.yaml` ones do. One that isn't is skipped.
 
 ## Timeouts
 
