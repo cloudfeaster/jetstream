@@ -118,10 +118,21 @@ OVERRIDING_FILES: Final[dict[str, KeyPath | None]] = {
     "ruff.toml": ("tool", "ruff"),
     ".ruff.toml": ("tool", "ruff"),
     ".coveragerc": ("tool", "coverage"),
+    ".coveragerc.toml": ("tool", "coverage"),
+    "pytest.toml": ("tool", "pytest", "ini_options"),
+    ".pytest.toml": ("tool", "pytest", "ini_options"),
     "pytest.ini": ("tool", "pytest", "ini_options"),
     ".pytest.ini": ("tool", "pytest", "ini_options"),
     ".gitleaks.toml": None,
 }
+# Files other tools use too, which coverage reads instead of pyproject.toml if
+# they have a [coverage:...] section.
+SHARED_CONFIG_FILES: Final[tuple[str, ...]] = ("setup.cfg", "tox.ini")
+# ruff reads the nearest of these to each Python file, so one in a subfolder
+# overrides the root's (a pyproject.toml only if it has [tool.ruff]).
+RUFF_CONFIG_FILES: Final[tuple[str, ...]] = ("ruff.toml", ".ruff.toml", "pyproject.toml")
+# Folders of installed packages, which aren't the repo's own code.
+INSTALLED_DIRS: Final[tuple[str, ...]] = (".venv", "node_modules")
 
 
 class SyncError(Exception):
@@ -455,6 +466,54 @@ def remove_empty_directories(directory: Path) -> None:
             subdirectory.rmdir()
 
 
+def has_ruff_settings(config: Path) -> bool:
+    """Return whether ruff takes its settings from ``config``, one of RUFF_CONFIG_FILES."""
+    if config.name != "pyproject.toml":
+        return True
+    try:
+        return "ruff" in subtable(read_pyproject(config.parent), "tool")
+    except SyncError:  # ruff reports a file that doesn't parse
+        return False
+
+
+def nested_ruff_configs(root: Path) -> list[Path]:
+    """Return the ruff configs below ``root`` that apply to a Python file of the repo's own."""
+    found: list[Path] = []
+    for folder, subfolders, names in root.walk():
+        subfolders[:] = sorted(name for name in subfolders if name not in INSTALLED_DIRS and not (folder / name / ".git").exists())
+        if folder != root:
+            configs: list[Path] = [folder / name for name in RUFF_CONFIG_FILES if name in names and has_ruff_settings(folder / name)]
+            if configs and any(folder.rglob("*.py")):
+                found.extend(configs)
+    return found
+
+
+def overrides(root: Path, want: Expected) -> list[str]:
+    """Return a line for each config file that makes a tool ignore settings jetstream sets in pyproject.toml."""
+    tables: set[KeyPath] = {key_path[:depth] for key_path in want.pyproject_keys for depth in range(len(key_path))}
+    found: list[str] = []
+    for name, table in OVERRIDING_FILES.items():
+        if not (root / name).is_file():
+            continue
+        if table is None:
+            found.append(f"{name} replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore")
+        elif table in tables:
+            found.append(f"{name} overrides [{'.'.join(table)}], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete {name}")
+    if ("tool", "coverage") in tables:
+        found.extend(
+            f"{name}'s [coverage:...] sections override [tool.coverage], which jetstream sets in pyproject.toml, so coverage ignores that; move them into pyproject.toml"
+            for name in SHARED_CONFIG_FILES
+            if (root / name).is_file() and any(line.startswith("[coverage:") for line in (root / name).read_text().splitlines())
+        )
+    if ("tool", "ruff") in tables:
+        for config in nested_ruff_configs(root):
+            path: Path = config.relative_to(root)
+            found.append(
+                f"{path.as_posix()} overrides [tool.ruff], which jetstream sets in the root's pyproject.toml, for the Python files in {path.parent.as_posix()}/; move its ruff settings into the root's pyproject.toml",
+            )
+    return found
+
+
 def differences(root: Path, want: Expected) -> list[str]:
     """Return a line for each way the repo at ``root`` differs from ``want``."""
     found: list[str] = []
@@ -489,14 +548,7 @@ def differences(root: Path, want: Expected) -> list[str]:
                 f"pyproject.toml: {format_key(key_path)} is {tomlkit.item(actual).as_string()}; jetstream sets {tomlkit.item(value).as_string()}{others}",
             )
     found.extend(f"pyproject.toml: {format_removed(document, path)} isn't set by this jetstream release" for path in removed_keys(document))
-
-    for name, table in OVERRIDING_FILES.items():
-        if not (root / name).is_file():
-            continue
-        if table is None:
-            found.append(f"{name} replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore")
-        elif any(key_path[: len(table)] == table for key_path in want.pyproject_keys):
-            found.append(f"{name} overrides [{'.'.join(table)}], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete {name}")
+    found.extend(overrides(root, want))
     return found
 
 

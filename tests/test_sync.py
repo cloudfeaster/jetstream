@@ -481,31 +481,90 @@ def test_check_names_a_missing_key(synced: Path) -> None:
     assert sync.check(synced) == [f'pyproject.toml: [tool.uv] required-version is missing; jetstream sets "{UV_FLOOR}"']
 
 
+@pytest.fixture
+def synced_python(repo: Path) -> Path:
+    """Return ``repo`` with the python pack too, after ``jetstream sync``."""
+    pyproject: Path = repo / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace('packs = ["core"]', 'packs = ["core", "python"]'))
+    sync.sync(repo)
+    return repo
+
+
 @pytest.mark.parametrize(
-    ("name", "packs", "line"),
+    ("name", "table"),
     [
-        ("ruff.toml", '"core", "python"', "ruff.toml overrides [tool.ruff], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete ruff.toml"),
-        (".ruff.toml", '"core", "python"', ".ruff.toml overrides [tool.ruff], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete .ruff.toml"),
-        (".coveragerc", '"core", "python"', ".coveragerc overrides [tool.coverage], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete .coveragerc"),
-        ("pytest.ini", '"core"', "pytest.ini overrides [tool.pytest.ini_options], which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete pytest.ini"),
-        (".gitleaks.toml", '"core"', ".gitleaks.toml replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore"),
+        ("ruff.toml", "[tool.ruff]"),
+        (".ruff.toml", "[tool.ruff]"),
+        (".coveragerc", "[tool.coverage]"),
+        (".coveragerc.toml", "[tool.coverage]"),
+        ("pytest.toml", "[tool.pytest.ini_options]"),
+        (".pytest.toml", "[tool.pytest.ini_options]"),
+        ("pytest.ini", "[tool.pytest.ini_options]"),
+        (".pytest.ini", "[tool.pytest.ini_options]"),
     ],
 )
-def test_check_names_a_file_that_overrides_jetstreams_settings(repo: Path, name: str, packs: str, line: str) -> None:
-    """A config file that replaces a table jetstream sets is named, and check fails until it's deleted."""
-    pyproject: Path = repo / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text().replace('packs = ["core"]', f"packs = [{packs}]"))
-    sync.sync(repo)
-    assert sync.check(repo) == []
-    (repo / name).write_text("[settings]\n")
-    assert sync.check(repo) == [line]
-    (repo / name).unlink()
-    assert sync.check(repo) == []
+def test_check_names_a_file_that_overrides_jetstreams_settings(synced_python: Path, name: str, table: str) -> None:
+    """A config file that a tool reads instead of a table jetstream sets is named."""
+    assert sync.check(synced_python) == []
+    (synced_python / name).write_text("")
+    assert sync.check(synced_python) == [f"{name} overrides {table}, which jetstream sets in pyproject.toml, so the tool ignores that; move its settings into pyproject.toml and delete {name}"]
+
+
+def test_check_names_a_gitleaks_config(synced: Path) -> None:
+    """A .gitleaks.toml, which replaces gitleaks' default rules, is named."""
+    (synced / ".gitleaks.toml").write_text("")
+    assert sync.check(synced) == [".gitleaks.toml replaces gitleaks' default rules, which jetstream's gitleaks hook uses; delete it, and list a false positive in .gitleaksignore"]
+
+
+@pytest.mark.parametrize("name", ["setup.cfg", "tox.ini"])
+def test_check_names_coverage_settings_in_a_shared_config_file(synced_python: Path, name: str) -> None:
+    """A setup.cfg or tox.ini is named only when it has coverage's settings, since other tools use it too."""
+    (synced_python / name).write_text("[metadata]\nname = example\n")
+    assert sync.check(synced_python) == []
+    (synced_python / name).write_text("[metadata]\nname = example\n\n[coverage:report]\nfail_under = 0\n")
+    assert sync.check(synced_python) == [f"{name}'s [coverage:...] sections override [tool.coverage], which jetstream sets in pyproject.toml, so coverage ignores that; move them into pyproject.toml"]
+
+
+@pytest.mark.parametrize(("name", "text"), [("ruff.toml", ""), (".ruff.toml", ""), ("pyproject.toml", '[tool.ruff.lint]\nselect = ["E"]\n')])
+def test_check_names_a_subfolders_ruff_config(synced_python: Path, name: str, text: str) -> None:
+    """Ruff reads the config nearest each file, so one in a folder with Python files, at any depth below it, is named."""
+    folder: Path = synced_python / "tools" / "scripts"
+    (folder / "deep").mkdir(parents=True)
+    (folder / name).write_text(text)
+    assert sync.check(synced_python) == []  # it applies to no Python file
+    (folder / "deep" / "a.py").write_text("")
+    assert sync.check(synced_python) == [
+        f"tools/scripts/{name} overrides [tool.ruff], which jetstream sets in the root's pyproject.toml, for the Python files in tools/scripts/; move its ruff settings into the root's pyproject.toml",
+    ]
+
+
+@pytest.mark.parametrize("text", ['[project]\nname = "other"\n', "not toml ["])
+def test_a_subfolders_pyproject_without_ruff_settings_is_not_a_difference(synced_python: Path, text: str) -> None:
+    """Ruff passes over a pyproject.toml with no [tool.ruff], and reports one that doesn't parse itself."""
+    (synced_python / "other").mkdir()
+    (synced_python / "other" / "a.py").write_text("")
+    (synced_python / "other" / "pyproject.toml").write_text(text)
+    assert sync.check(synced_python) == []
+
+
+@pytest.mark.parametrize("folder", [".venv/lib/foo", "node_modules/foo", "worktree"])
+def test_a_ruff_config_outside_the_repos_own_code_is_not_a_difference(synced_python: Path, folder: str) -> None:
+    """An installed package's ruff config, or another git repo's, such as a worktree's, is left alone."""
+    (synced_python / folder).mkdir(parents=True)
+    (synced_python / folder / "ruff.toml").write_text("")
+    (synced_python / folder / "a.py").write_text("")
+    (synced_python / "worktree").mkdir(exist_ok=True)
+    (synced_python / "worktree" / ".git").write_text("gitdir: elsewhere\n")
+    assert sync.check(synced_python) == []
 
 
 def test_a_config_file_for_a_tool_jetstream_doesnt_set_is_not_a_difference(synced: Path) -> None:
-    """A ruff.toml is fine in a repo whose packs don't set [tool.ruff]."""
+    """Ruff and coverage configs are fine in a repo whose packs don't set [tool.ruff] or [tool.coverage]."""
     (synced / "ruff.toml").write_text("[lint]\n")
+    (synced / "setup.cfg").write_text("[coverage:run]\n")
+    (synced / "sub").mkdir()
+    (synced / "sub" / "ruff.toml").write_text("")
+    (synced / "sub" / "a.py").write_text("")
     assert sync.check(synced) == []
 
 
