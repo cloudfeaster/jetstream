@@ -46,13 +46,16 @@ skips = [
 # coverage (core's run-unit-tests.sh runs the tests under coverage when the
 # python pack installs it). Every *.py file in the repo except the tests (in
 # a top-level tests/, or a tests/ beside the code), so a file no test imports
-# counts as 0%.
+# counts as 0%, in a folder without an __init__.py too, such as scripts/
+# (include_namespace_packages). That setting also finds installed packages,
+# Claude Code's worktrees and built copies, so omit leaves them out.
 [tool.coverage.run]
 branch = true
 source = ["."]
-omit = ["tests/*", "*/tests/*"]
+omit = ["tests/*", "*/tests/*", ".venv/*", "node_modules/*", "*/node_modules/*", ".claude/worktrees/*", "build/*", "dist/*"]
 
 [tool.coverage.report]
+include_namespace_packages = true
 fail_under = 80
 show_missing = true
 skip_covered = true
