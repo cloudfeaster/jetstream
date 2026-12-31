@@ -607,6 +607,19 @@ def test_gitleaks_finds_a_committed_secret(repo: Path, run: Run) -> None:
     assert "leaks found" in result.stdout + result.stderr
 
 
+def test_gitleaks_finds_a_staged_secret(repo: Path, run: Run) -> None:
+    """A GitHub token that's staged, but not committed yet, fails, naming its file and line but not the token."""
+    token: str = "ghp_" + "Z3x9Qm2LkP7vR4tY8wN1bC6dF0hJ5sA2eG7u"
+    git(repo, "commit", "--quiet", "-m", "clean")
+    add(repo, {"config.txt": f'github_token = "{token}"\n'})
+    result: subprocess.CompletedProcess[str] = run(repo, "run-gitleaks.sh")
+    output: str = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "leaks found" in output
+    assert "config.txt:github-pat:1" in output
+    assert token not in output
+
+
 # --- trivy
 
 

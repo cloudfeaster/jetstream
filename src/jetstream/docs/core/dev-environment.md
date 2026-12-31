@@ -87,7 +87,7 @@ The pre-commit hooks, which CI also runs (`pre-commit run --all-files`), all cal
 | `sqlfluff` | SQL (`*.sql`, and `*.sql.j2` Jinja templates), with jetstream's `[tool.sqlfluff]` keys; the repo sets `[tool.sqlfluff.core] dialect`, and the values its templates need in `[tool.sqlfluff.templater.jinja.context]` |
 | `zizmor` | GitHub Actions workflows ([github-actions.md](github-actions.md)) |
 | `check-svg` | diagrams match their D2 sources ([diagrams.md](diagrams.md)) |
-| `gitleaks` | no secrets in the git history; a false positive goes in `.gitleaksignore` |
+| `gitleaks` | no secrets in the git history or the staged changes; a false positive goes in `.gitleaksignore` |
 | `trivy` | no known vulnerabilities in the lockfiles (see [Vulnerabilities](#vulnerabilities)) |
 | `unit-tests` | the repo's tests pass (pytest, leaving out those marked `integration`); with the python pack, under coverage too (see its `python.md`) |
 | `integration-tests` | the repo's tests marked `integration` pass, leaving out those also marked `gpu` where there's no GPU (see below); it runs last of core's hooks |

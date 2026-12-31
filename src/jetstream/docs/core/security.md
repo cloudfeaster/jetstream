@@ -78,7 +78,7 @@ Details: [github-actions.md](github-actions.md), [org-setup.md](org-setup.md#3-r
 
 | Control | Purpose |
 |---|---|
-| `gitleaks`, on the full git history | a committed secret is found, even if it was later deleted |
+| `gitleaks`, on the full git history and staged changes | a secret is stopped before it's committed, and a committed one is found, even if it was later deleted |
 | GitHub secret scanning and push protection, on public repos | a recognized secret is blocked before it reaches GitHub |
 | `forbid-file-types`, on the full git history | spreadsheets, databases, PDFs and other data files can't be committed |
 | A documented procedure for rewriting history | confidential data that reaches `main` can be removed |
