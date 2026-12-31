@@ -10,7 +10,7 @@ import pytest
 from . import fake_gh
 from .fake_gh import git
 
-pytestmark = pytest.mark.integration
+pytestmark: Final[pytest.MarkDecorator] = pytest.mark.integration
 
 SCRIPT: Final[str] = "update-binary-pins.sh"
 D2: Final[str] = "d2: 0.10.1 -> 0.11.0"

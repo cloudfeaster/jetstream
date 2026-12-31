@@ -25,7 +25,7 @@ from jetstream import new_repo, sync
 
 from .test_run_scripts import LIGHTHOUSE, THIS_PYTHON
 
-pytestmark = pytest.mark.integration  # uv sync, and the hooks that use the network
+pytestmark: Final[pytest.MarkDecorator] = pytest.mark.integration  # uv sync, and the hooks that use the network
 
 ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 URL: Final[str] = "https://github.com/cloudfeaster/jetstream"

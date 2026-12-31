@@ -11,7 +11,7 @@ from . import fake_gh
 if TYPE_CHECKING:
     import subprocess
 
-pytestmark = pytest.mark.integration
+pytestmark: Final[pytest.MarkDecorator] = pytest.mark.integration
 
 SCRIPT: Final[str] = "update-uv-floor.sh"
 CORE: Final[str] = "src/jetstream/parts/core/pyproject.toml"

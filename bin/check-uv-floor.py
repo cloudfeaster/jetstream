@@ -29,7 +29,7 @@ TIMEOUT_SECONDS: Final[int] = 30
 FLOOR: Final[re.Pattern[str]] = re.compile(r"^>=(\d+)\.(\d+)\.(\d+)$")
 DEPENDABOT_UV: Final[re.Pattern[str]] = re.compile(r"ghcr\.io/astral-sh/uv:(\d+)\.(\d+)\.(\d+)\b")
 
-Version = tuple[int, int, int]
+type Version = tuple[int, int, int]
 
 
 class FloorError(Exception):

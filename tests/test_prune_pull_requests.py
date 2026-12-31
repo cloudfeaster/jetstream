@@ -16,7 +16,7 @@ import pytest
 
 from . import fake_gh
 
-pytestmark = pytest.mark.integration
+pytestmark: Final[pytest.MarkDecorator] = pytest.mark.integration
 
 BIN: Final[Path] = Path(__file__).parent.parent / "src" / "jetstream" / "bin"
 OPEN_PR: Final[str] = "7\tchore: old\n"
