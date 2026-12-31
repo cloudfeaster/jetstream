@@ -56,6 +56,9 @@ def jpeg_metadata(data: bytes) -> list[str]:
     position: int = 2  # after the start-of-image marker
     while position + 4 <= len(data) and data[position] == 0xFF:  # noqa: PLR2004 (a JPEG marker's first byte)
         marker: int = data[position + 1]
+        if marker == 0xFF:  # noqa: PLR2004 (padding: any number of these can come before a marker)
+            position += 1
+            continue
         if marker == JPEG_START_OF_SCAN:
             break
         length: int = struct.unpack(">H", data[position + 2 : position + 4])[0]
