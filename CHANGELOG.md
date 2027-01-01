@@ -1,5 +1,80 @@
 # Changelog
 
+## [2.0.0](https://github.com/cloudfeaster/jetstream/compare/v1.6.0...v2.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* a repo whose subfolder has a sqlfluff config that changes a key jetstream sets, such as a capitalisation policy, fails jetstream check until it removes that key (dev-environment.md, "jetstream sync and jetstream check").
+* a Python file that no test imports now counts as 0% covered in every folder, such as scripts/, so a repo can fall below the 80% floor until it adds tests or a dated [tool.jetstream.coverage] exception (python.md).
+* a repo with a config file that overrides the settings jetstream sets in pyproject.toml, such as a pytest.ini, a .coveragerc, a setup.cfg with coverage sections, a ruff.toml in any folder with Python files, or a .gitleaks.toml, fails jetstream check until it moves those settings into the root's pyproject.toml and deletes the file (dev-environment.md, "jetstream sync and jetstream check").
+* a repo with a data file, such as a PDF or CSV, tracked or in its history fails the forbid-file-types hook until it removes the file, rewrites the history or adds an exception (dev-environment.md, "Data files").
+
+### Features
+
+* add a forbid-file-types check to the core pack ([#266](https://github.com/cloudfeaster/jetstream/issues/266)) ([9cceb64](https://github.com/cloudfeaster/jetstream/commit/9cceb649eb97f59d92e0f9772595ea8e2f100f90))
+* add a setting that monitors every CI job's network connections ([#309](https://github.com/cloudfeaster/jetstream/issues/309)) ([1774fdb](https://github.com/cloudfeaster/jetstream/commit/1774fdb00bd34c020660870592369f421c1dadc7))
+* open a pull request for a stale binary pin ([#255](https://github.com/cloudfeaster/jetstream/issues/255)) ([0b34001](https://github.com/cloudfeaster/jetstream/commit/0b34001e213effee18c5aca4cd4802c5e288d047))
+* open a pull request to remove a redundant prune entry ([#282](https://github.com/cloudfeaster/jetstream/issues/282)) ([7a90dc3](https://github.com/cloudfeaster/jetstream/commit/7a90dc36716ae8978c24adc07fb7f9beaa041557))
+* open a pull request when the uv floor needs changing ([#279](https://github.com/cloudfeaster/jetstream/issues/279)) ([f74599c](https://github.com/cloudfeaster/jetstream/commit/f74599c203dc63f53464052cc71ec693dc55c59b))
+* support Python 3.15 ([#268](https://github.com/cloudfeaster/jetstream/issues/268)) ([08317c6](https://github.com/cloudfeaster/jetstream/commit/08317c64ffa1d5759ef8861054cbfcf0b449534c))
+
+
+### Bug Fixes
+
+* audit a repo that has git or local dependencies ([#292](https://github.com/cloudfeaster/jetstream/issues/292)) ([f5f5689](https://github.com/cloudfeaster/jetstream/commit/f5f5689c758ad3637e462746b491f9856687028a))
+* catch the other config files that override jetstream's settings ([1c4f3c0](https://github.com/cloudfeaster/jetstream/commit/1c4f3c0219b5e36720c74b153ccc4959b841aa59))
+* check the licenses of dependencies from local folders ([#293](https://github.com/cloudfeaster/jetstream/issues/293)) ([a003650](https://github.com/cloudfeaster/jetstream/commit/a0036504c51a8fe5b24527663b2aa5d64e4c68a5))
+* check the other pinned tools when one has an unexpected release tag ([#302](https://github.com/cloudfeaster/jetstream/issues/302)) ([c50a37b](https://github.com/cloudfeaster/jetstream/commit/c50a37bbe84760ece3015b9f1dbd7ad2e87db7ae))
+* count untested files in folders without an __init__.py ([4cff13f](https://github.com/cloudfeaster/jetstream/commit/4cff13f5a4a7c912cb2606e1f81ccb050610b5bd))
+* fail jetstream check when a config file overrides jetstream's settings ([#287](https://github.com/cloudfeaster/jetstream/issues/287)) ([1d914ab](https://github.com/cloudfeaster/jetstream/commit/1d914abb36062277d9daf65473cc01bd7fbe0f80))
+* fail jetstream check when a subfolder's sqlfluff config changes jetstream's rules ([#308](https://github.com/cloudfeaster/jetstream/issues/308)) ([e102f4f](https://github.com/cloudfeaster/jetstream/commit/e102f4f817fe7155182bbda515afb057c0c840bb))
+* find a photo's EXIF data after JPEG padding ([#298](https://github.com/cloudfeaster/jetstream/issues/298)) ([bc253cc](https://github.com/cloudfeaster/jetstream/commit/bc253cc05c0416f9dd41a16739686a1dad1e6672))
+* find hidden files inside .well-known ([#297](https://github.com/cloudfeaster/jetstream/issues/297)) ([1f5b6d4](https://github.com/cloudfeaster/jetstream/commit/1f5b6d435012fa5778fe42583947b664ced97f2f))
+* leave every dependency group out of the license check ([#301](https://github.com/cloudfeaster/jetstream/issues/301)) ([4edcc90](https://github.com/cloudfeaster/jetstream/commit/4edcc90082a9981972c391a4ba5ece9a7ebcedda))
+* leave the repo as it was when jetstream sync can't finish ([#291](https://github.com/cloudfeaster/jetstream/issues/291)) ([8489733](https://github.com/cloudfeaster/jetstream/commit/84897331e37c0c2c677d66d3f62e7ae39693f76b))
+* look for a jetstream release's pull request in the right place ([#304](https://github.com/cloudfeaster/jetstream/issues/304)) ([5e425fe](https://github.com/cloudfeaster/jetstream/commit/5e425fec6b41e85ce10099540f61545af64f8a9d))
+* make the scripts work on macOS, and test them there in CI ([#269](https://github.com/cloudfeaster/jetstream/issues/269)) ([9e24cb0](https://github.com/cloudfeaster/jetstream/commit/9e24cb0866fcd522d17b44e749c6e9e9cf550d70))
+* make VS Code's markdownlint expect 4-space nested bullets, as mado does ([#265](https://github.com/cloudfeaster/jetstream/issues/265)) ([157c3cf](https://github.com/cloudfeaster/jetstream/commit/157c3cf71e89baabf9c483efe4555fc0f2cce262))
+* prune a constraint for a package nothing needs any more ([#296](https://github.com/cloudfeaster/jetstream/issues/296)) ([21fe69b](https://github.com/cloudfeaster/jetstream/commit/21fe69b02cb226b864cb7168c84936f95ee9af1f))
+* raise the uv floor from 0.13.5 to 0.14.0 ([#280](https://github.com/cloudfeaster/jetstream/issues/280)) ([f1efbbe](https://github.com/cloudfeaster/jetstream/commit/f1efbbef99905fe4be300d4a4b150a9f98c70d74))
+* read a site's .lycheeignore when checking its links ([#295](https://github.com/cloudfeaster/jetstream/issues/295)) ([dcc0a40](https://github.com/cloudfeaster/jetstream/commit/dcc0a40a995747ed2f02eab92906eed3b43c0d47))
+* reject a Python keyword as a new repo's name ([#306](https://github.com/cloudfeaster/jetstream/issues/306)) ([ce65f1a](https://github.com/cloudfeaster/jetstream/commit/ce65f1a2f04016c825b65dee5286c84426359109))
+* report a bad pyproject.toml in one line from build-redirect ([#299](https://github.com/cloudfeaster/jetstream/issues/299)) ([fe95921](https://github.com/cloudfeaster/jetstream/commit/fe95921ebffa976303873c3c6c3dbbbdb8c1a1a7))
+* report a slow response in one line ([#303](https://github.com/cloudfeaster/jetstream/issues/303)) ([397eab7](https://github.com/cloudfeaster/jetstream/commit/397eab7aebe8fed64df1de6f2729697bcc6c4533))
+* scan staged changes with the gitleaks hook ([#286](https://github.com/cloudfeaster/jetstream/issues/286)) ([0c335e3](https://github.com/cloudfeaster/jetstream/commit/0c335e30675cee197bdc38fb3f22ffdfec4dcc02))
+* skip the update and alert sync workflows in an org that hasn't set up their Apps ([#281](https://github.com/cloudfeaster/jetstream/issues/281)) ([02b5406](https://github.com/cloudfeaster/jetstream/commit/02b5406d91e7320ddaf9e8f28677805677679bc4))
+* stop dismissing the same Dependabot alert every night ([#300](https://github.com/cloudfeaster/jetstream/issues/300)) ([2f1d1d8](https://github.com/cloudfeaster/jetstream/commit/2f1d1d83bf4c6455efe9243931951ab136961250))
+* stop jetstream sync from corrupting a pyproject.toml with dotted keys ([#290](https://github.com/cloudfeaster/jetstream/issues/290)) ([4e43785](https://github.com/cloudfeaster/jetstream/commit/4e43785a708a21c615b2bba1e0374ffd7a44d5d3))
+* upgrade ws for CVE-2026-162250 and CVE-2026-162251 ([#283](https://github.com/cloudfeaster/jetstream/issues/283)) ([f49cedb](https://github.com/cloudfeaster/jetstream/commit/f49cedb6d4e922a4090a26189f4cc091ad2bee9d))
+* upload the nightly Lighthouse reports ([#294](https://github.com/cloudfeaster/jetstream/issues/294)) ([19b5948](https://github.com/cloudfeaster/jetstream/commit/19b59487aba67493e0db35abb0e2fd2cf0bdaf75))
+* use domutils 4.1.2 in a new website, for six CVEs ([#261](https://github.com/cloudfeaster/jetstream/issues/261)) ([26b9a59](https://github.com/cloudfeaster/jetstream/commit/26b9a591416fe3adb410526044555cb6944c6f49))
+
+
+### Dependencies
+
+* **deps-dev:** Bump astro ([#253](https://github.com/cloudfeaster/jetstream/issues/253)) ([8a526d9](https://github.com/cloudfeaster/jetstream/commit/8a526d94a2b16ee75e70a5c75ee56ab5f99c69bb))
+* **deps-dev:** Bump astro ([#258](https://github.com/cloudfeaster/jetstream/issues/258)) ([fca721c](https://github.com/cloudfeaster/jetstream/commit/fca721c82346c15f1bfa526ef2cc0ebee3d531eb))
+* **deps-dev:** Bump astro ([#274](https://github.com/cloudfeaster/jetstream/issues/274)) ([4564d18](https://github.com/cloudfeaster/jetstream/commit/4564d180abae41edb9c1acf24cebf362dcc0d62f))
+* **deps:** Bump @lhci/cli ([#263](https://github.com/cloudfeaster/jetstream/issues/263)) ([2b0e85c](https://github.com/cloudfeaster/jetstream/commit/2b0e85ccc509d75a7feb353ce1fb059600f5a95f))
+* **deps:** Bump filelock ([#252](https://github.com/cloudfeaster/jetstream/issues/252)) ([e8b17c5](https://github.com/cloudfeaster/jetstream/commit/e8b17c5bf0f32f960dbfe79d93e1d08440a29c8d))
+* **deps:** Bump filelock ([#256](https://github.com/cloudfeaster/jetstream/issues/256)) ([280a8fa](https://github.com/cloudfeaster/jetstream/commit/280a8fa9bb0b98be9db0d68f32104788b2c13a60))
+* **deps:** Bump filelock ([#270](https://github.com/cloudfeaster/jetstream/issues/270)) ([955e5cf](https://github.com/cloudfeaster/jetstream/commit/955e5cf1a8bac6d3bcb2e55f17472f6d48141315))
+* **deps:** Bump googleapis/release-please-action ([#257](https://github.com/cloudfeaster/jetstream/issues/257)) ([1061a5e](https://github.com/cloudfeaster/jetstream/commit/1061a5e9264f7e236ec1b01244926831060baa65))
+* **deps:** Bump pyscn ([#275](https://github.com/cloudfeaster/jetstream/issues/275)) ([f2eca9b](https://github.com/cloudfeaster/jetstream/commit/f2eca9bed99f7ccbc87eb9bd76a90366d93e4989))
+* **deps:** Bump shellcheck-py from 0.11.0.1 to 0.12.0.1 in the version-updates group ([#259](https://github.com/cloudfeaster/jetstream/issues/259)) ([442c9f2](https://github.com/cloudfeaster/jetstream/commit/442c9f2991de44cb4a5813408ca6e3f0bf6c7877))
+* **deps:** Bump the version-updates group across 2 directories with 1 update ([#260](https://github.com/cloudfeaster/jetstream/issues/260)) ([bcb414a](https://github.com/cloudfeaster/jetstream/commit/bcb414a7bcdcb66b806e701911ba8014bc48a145))
+* **deps:** Bump the version-updates group across 2 directories with 2 updates ([#271](https://github.com/cloudfeaster/jetstream/issues/271)) ([ea1a3e2](https://github.com/cloudfeaster/jetstream/commit/ea1a3e2df55b3f3b9d8b53917caee4e915941e19))
+* **deps:** Bump the version-updates group with 2 updates ([#262](https://github.com/cloudfeaster/jetstream/issues/262)) ([329efce](https://github.com/cloudfeaster/jetstream/commit/329efcef1d89b6537a002e15ed36a235b39a12ed))
+* **deps:** Bump the version-updates group with 2 updates ([#264](https://github.com/cloudfeaster/jetstream/issues/264)) ([e74caf3](https://github.com/cloudfeaster/jetstream/commit/e74caf370d12982ffcd72ddb278e4c69e67cc3a8))
+
+
+### Documentation
+
+* describe the security model, its controls and the accepted risks ([#284](https://github.com/cloudfeaster/jetstream/issues/284)) ([4fb0f28](https://github.com/cloudfeaster/jetstream/commit/4fb0f28edfdae21a29ea140c78e4e597ff6dfce3))
+* rewrite the README, and make org setup optional ([#272](https://github.com/cloudfeaster/jetstream/issues/272)) ([4916d50](https://github.com/cloudfeaster/jetstream/commit/4916d50ab0e851c7dd9e85fc243bd93834f369f1))
+* say that Harden-Runner's audit mode can stop a job ([#310](https://github.com/cloudfeaster/jetstream/issues/310)) ([a618632](https://github.com/cloudfeaster/jetstream/commit/a618632cc6a5495fb4e5f720d15520afd0f379b7))
+
 ## [1.6.0](https://github.com/cloudfeaster/jetstream/compare/v1.5.1...v1.6.0) (2026-12-19)
 
 
