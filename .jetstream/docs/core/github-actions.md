@@ -70,7 +70,7 @@ harden-runner = true
 
 - **Only in a public repo.** Its free tier doesn't cover private ones, where it would send the repo's name and each run's ID to its publisher, StepSecurity, and monitor nothing. An `if:` on the step doesn't prevent that: Harden-Runner starts in a `pre:` hook, which GitHub runs whatever the step's condition is. `jetstream check` can't tell whether a repo is public, so when a repo's visibility changes, change the setting too, and its own workflows.
 - **The org has to allow `step-security/harden-runner@*` first**, if it restricts which actions can run ([org-setup.md](org-setup.md#3-restrict-github-actions)). Otherwise none of the repo's workflows start, `jetstream lint` included.
-- **Always set `egress-policy`**, because its default is `block`. `audit` records connections and doesn't stop them.
+- **Always set `egress-policy`**, because its default is `block`. `audit` records connections and lets them through, with two exceptions: it blocks domains and IP addresses that StepSecurity lists as malicious, and it can lock a job down when it detects a high-risk event, such as a process reading the runner's memory ([v2.19.0's release notes](https://github.com/step-security/harden-runner/releases/tag/v2.19.0)). So it can stop a job.
 - **The results are public.** Each run's log links to its page on StepSecurity's site, which lists the hosts each job contacted. Nobody is alerted, so someone has to look.
 
 ## Permissions and credentials
