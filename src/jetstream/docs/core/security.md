@@ -145,7 +145,7 @@ If a key may have been exposed, replace it as described in [jetstream-update.md]
 
 ### CI jobs' network connections aren't restricted
 
-**Risk.** A compromised tool or action in a CI job could send data to an external host. In a public repo that turns on [Harden-Runner](https://github.com/step-security/harden-runner), the connection is recorded but not stopped, and is found only if someone reads the results. In a private repo, it isn't recorded either.
+**Risk.** A compromised tool or action in a CI job could send data to an external host. In a public repo that turns on [Harden-Runner](https://github.com/step-security/harden-runner), the connection is recorded, but it's stopped only if the host is one StepSecurity lists as malicious or Harden-Runner detects an attack. Otherwise it's found only if someone reads the results. In a private repo, it isn't recorded either.
 
 **Rationale.** Harden-Runner's free tier doesn't cover private repos, and most of the jobs hold no secrets. In public repos, restricting connections needs a list of the hosts each job uses, which the recorded results will provide; that step is planned ([#46](https://github.com/cloudfeaster/jetstream/issues/46)). It will reduce the risk rather than remove it, because the hosts a job must be allowed to reach include `github.com`, itself a possible destination for stolen data.
 
