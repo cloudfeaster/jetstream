@@ -15,7 +15,7 @@ The hardening sections are the settings Cloudfeaster runs its own org with. They
 
 Two things to know if you leave parts out:
 
-- **An org that restricts which actions can run** has to allow `astral-sh/setup-uv`, which jetstream's workflows use (section 3).
+- **An org that restricts which actions can run** has to allow `astral-sh/setup-uv`, which jetstream's workflows use, and `step-security/harden-runner` if a public repo turns it on (section 3).
 - **Without section 9 or 10, its workflow skips its job**, in every repo that uses jetstream, until the org variable with its App's client ID is set. There's nothing to turn off.
 
 Some settings need a paid plan:
@@ -54,7 +54,7 @@ gh api -X PATCH orgs/<org> -f default_repository_permission=none \
 
 These settings limit what a compromised action or workflow can do. In **Settings → Actions → General**:
 
-- **Allow only selected actions:** actions written by GitHub, actions in the org's own repos, and an allowlist of third-party actions. Leave out actions by verified creators, so a third-party action only runs if someone added it on purpose. jetstream's workflows use one third-party action, `astral-sh/setup-uv`; the rest are GitHub's.
+- **Allow only selected actions:** actions written by GitHub, actions in the org's own repos, and an allowlist of third-party actions. Leave out actions by verified creators, so a third-party action only runs if someone added it on purpose. jetstream's workflows use one third-party action, `astral-sh/setup-uv`, and a second, `step-security/harden-runner`, in a public repo that turns it on ([github-actions.md](github-actions.md#monitoring-network-connections)); leave that one out if none will. The rest are GitHub's.
 - **Require actions to be pinned to a full commit SHA**, so an action's owner, or anyone who compromises them, can't repoint a tag at different code ([github-actions.md](github-actions.md)).
 - **Set the workflow permissions to Read repository contents and packages permissions**, and turn **Allow GitHub Actions to create and approve pull requests** off. A workflow that leaves out its `permissions:` block then gets a token that can't push or approve its own changes. jetstream's workflows set `permissions: {}` and grant each job what it needs, so this changes nothing for them.
 - **Require approval for all external contributors** (**Approval for running fork pull request workflows from contributors**). A pull request from a fork of a public repo runs its author's code in the org's CI. GitHub's default holds that for a maintainer's approval only until the author has had a change merged, so a harmless typo fix is enough to skip it. Such a run gets a read-only token and no secrets, so this is a second line of defense. Check each public repo's own setting too, in case it has a different value.
@@ -64,7 +64,7 @@ These settings limit what a compromised action or workflow can do. In **Settings
 gh api -X PUT orgs/<org>/actions/permissions \
   -f enabled_repositories=all -f allowed_actions=selected -F sha_pinning_required=true
 gh api -X PUT orgs/<org>/actions/permissions/selected-actions --input - <<< \
-  '{"github_owned_allowed": true, "verified_allowed": false, "patterns_allowed": ["astral-sh/setup-uv@*"]}'
+  '{"github_owned_allowed": true, "verified_allowed": false, "patterns_allowed": ["astral-sh/setup-uv@*", "step-security/harden-runner@*"]}'
 gh api -X PUT orgs/<org>/actions/permissions/workflow \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
 gh api -X PUT orgs/<org>/actions/permissions/fork-pr-contributor-approval \

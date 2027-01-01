@@ -28,6 +28,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Monitor the job's network connections
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: audit
+
       # The scripts run the first bash on PATH, so a newer one there would
       # hide what macOS's own can't run.
       - name: Check that bash is macOS's own

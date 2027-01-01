@@ -70,6 +70,7 @@ Details: [dev-workflow.md](dev-workflow.md#dependency-updates), [jetstream-updat
 | GitHub-hosted runners only, with repos unable to add their own | each job starts on a clean machine and leaves nothing behind |
 | Separate GitHub Apps for separate tasks, each with minimal permissions | one stolen key doesn't grant every kind of access |
 | App keys stored in environments restricted to `main` | a workflow modified on another branch can't read a key |
+| Harden-Runner in every job, in public repos that turn it on | the hosts each job contacts are recorded, so an unexpected one can be found |
 | `zizmor`, at its strictest setting | insecure workflows are found before they merge |
 
 Details: [github-actions.md](github-actions.md), [org-setup.md](org-setup.md#3-restrict-github-actions).
@@ -142,16 +143,16 @@ Each entry states the risk, the rationale for accepting it, and the conditions t
 
 If a key may have been exposed, replace it as described in [jetstream-update.md](jetstream-update.md#adding-a-repo) or [dependabot-alerts.md](dependabot-alerts.md#adding-a-repo).
 
-### CI jobs have no runtime monitoring
+### CI jobs' network connections aren't restricted
 
-**Risk.** Network connections made by CI jobs are neither recorded nor restricted, so a compromised tool or action could send data to an external host undetected.
+**Risk.** A compromised tool or action in a CI job could send data to an external host. In a public repo that turns on [Harden-Runner](https://github.com/step-security/harden-runner), the connection is recorded but not stopped, and is found only if someone reads the results. In a private repo, it isn't recorded either.
 
-**Rationale.** This is accepted for the workflows jetstream installs in every repo. The control under consideration, [Harden-Runner](https://github.com/step-security/harden-runner), doesn't cover private repos on its free tier, and an org that restricts actions would have to allow it before those workflows could start. Most of the jobs hold no secrets. For jetstream's own workflows the risk is temporary: adding Harden-Runner to them is planned ([#46](https://github.com/cloudfeaster/jetstream/issues/46)). It will reduce the risk rather than remove it, because the hosts a job must be allowed to reach include `github.com`, itself a possible destination for stolen data.
+**Rationale.** Harden-Runner's free tier doesn't cover private repos, and most of the jobs hold no secrets. In public repos, restricting connections needs a list of the hosts each job uses, which the recorded results will provide; that step is planned ([#46](https://github.com/cloudfeaster/jetstream/issues/46)). It will reduce the risk rather than remove it, because the hosts a job must be allowed to reach include `github.com`, itself a possible destination for stolen data.
 
 **Reassess if:**
 
-- Harden-Runner has proved reliable in jetstream's own workflows;
-- a repo begins to publish packages or deploy to a cloud provider;
+- the recorded results show which hosts each job needs;
+- a private repo begins to publish packages or deploy to a cloud provider;
 - a job requires a credential that can't be isolated from the tools it runs.
 
 ## What's next

@@ -39,7 +39,7 @@ The last three steps are only for an org that's set up for jetstream ([org-setup
     packs = ["core"]
     ```
 
-    `<vX.Y.Z>` is jetstream's [latest release](https://github.com/cloudfeaster/jetstream/releases/latest). The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones.
+    `<vX.Y.Z>` is jetstream's [latest release](https://github.com/cloudfeaster/jetstream/releases/latest). The extras on `cloudfeaster-jetstream` are the repo's packs (`[core,python]`, ...), and `[tool.jetstream] packs` lists the same ones. A public repo also sets `harden-runner = true` there, once the org allows the action ([github-actions.md](github-actions.md#monitoring-network-connections)).
 
 1. **Install and sync:**
 
